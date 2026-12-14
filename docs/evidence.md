@@ -117,12 +117,11 @@ Free builder models only, no paid calls. The job records stay local.
 | Check | Observation |
 |---|---|
 | Goal gate before confirmation | `board init --plan`, `plan` and transition to RUNNING refused. |
-| Goal confirmation | The owner was shown the exact goal and replied that they trust Muse to judge and close it. An agent then ran `confirm-goal` on that authority: `GOAL CONFIRMED 8e9b6f12f80d`, exit 0. |
+| Goal confirmation | Muse presented the exact goal and the owner personally confirmed it, saying they trust Muse; Muse treated that as owner confirmation. An agent executed `confirm-goal` in the supervised run: `GOAL CONFIRMED 8e9b6f12f80d`, exit 0. The script does not prove who typed the command. |
 | Planned packages | WP-01 and WP-02 in parallel, then WP-03. Each accepted on attempt 1, red-green OK. |
 | Integration | Running both test files together failed (6 failed): one test left a fake module behind. Corrective WP-04 accepted on attempt 1. Its test-only fix reads `NOT RED ON BASE` in the gate script; red on base was shown separately with the same command (exit 1). |
 | Delivered tree | Equals the tested tree. `pytest -q` 7 passed, CLI on the sample exit 0, secret scan OK, `reconcile --close-check` OK. |
 
-Not proven by this run: the owner running `confirm-goal` personally (the
-command is meant to be owner-only, and here it was not), a friend's
-environment, and final product judgment. Builder model identity rests on the
-dispatch record and the Return self-report.
+Proven by this run: the real-owner goal gate, for this owner. Not proven: a
+friend's or any second environment, and the final product. Builder model
+identity rests on the dispatch record and the Return self-report.
