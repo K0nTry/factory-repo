@@ -1,12 +1,16 @@
 # Factory
 
+[![CI](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml)
+
 ![Factory: an owner's goal flows through a supervisor, a locked plan and free-model builders, and every package passes a mechanical red-green check before it counts as done](assets/readme-hero.png)
+
+**Prototype.** Factory is a working prototype for supervised local use, not a production product.
 
 **A model-agnostic orchestration core that turns a plainly stated goal into verified work — and refuses to take any agent's word for it.**
 
 Factory coordinates AI coding agents for an owner who is not a developer. A supervisor assistant (Muse) translates the owner's goal, one paid planning call locks a plan, free models build small packages, and mechanical checks decide what counts as done. A package closes only on evidence: a Gate that fails before the work and passes after it, real command output, and a structured Return.
 
-> **Status:** v1, first real job closed. 99 tests pass locally (`python -m pytest -q`). No hosted CI and no license file yet. Several things are deliberately listed as **unproven** — see [Honest limits](#honest-limits).
+> **Status:** v1, first real job closed. Tests run locally with `python -m pytest -q`; a CI workflow (`.github/workflows/ci.yml`) runs the suite and secret scan on push/PR to main. No license file yet. Several things are deliberately listed as **unproven** — see [Honest limits](#honest-limits).
 
 ---
 
@@ -112,7 +116,7 @@ Missing documents start as DRAFT stubs that the owner confirms; the architect ne
 
 ### Reading map and token discipline
 
-Each role reads a fixed, minimal set of files — nothing else, and never chat history. Builders read only their ticket and its may-touch files; a conflict with anything else is `NEEDS-DECISION` and a stop, not improvisation. Ticket references use the `<doc path>#<heading>` form (for example DESIGN.md#Interfaces) and are validated mechanically. Full table: `docs/reading-map.md`.
+Each role reads a fixed, minimal set of files — nothing else, and never chat history. Builders receive only their ticket (incl. its rules block) and its may-touch files and work mechanically from it; instruction-following is checked by lint/Return/Gate, not assumed, and a conflict with anything else is `NEEDS-DECISION` and a stop, not improvisation. Ticket references use the `<doc path>#<heading>` form (for example DESIGN.md#Interfaces) and are validated mechanically. Full table: `docs/reading-map.md`.
 
 ### Pi: optional, off by default
 
@@ -174,7 +178,7 @@ Job records are written under `runs/<job>/` (PLAN, STATE, BOARD.md, tickets, ret
 
 ## Evidence and status
 
-- **Test suite:** 99 tests pass with `python -m pytest -q` on the current work branch. This is a local run; there is no hosted CI.
+- **Test suite:** run locally with `python -m pytest -q`. A CI workflow (`.github/workflows/ci.yml`) runs the suite and secret scan on push/PR to main; the CI badge above shows the hosted result.
 - **First real job (Factory v1):** packages built by free models, each verified by the scripts above. Proofs V1, V2 and V5 passed; V3 closed with Return ACCEPT and red-green OK (one recorded gap, below); V4 was a deliberate honest-failure run where three counted attempts failed and the job stopped mechanically instead of claiming success.
 - **Mechanical checks catch gaps:** in trials, ticket lint rejected an incomplete ticket, the Return checker rejected incomplete Returns, and an always-green Gate was rejected by the red-green proof.
 
@@ -184,11 +188,12 @@ Every number, model and attempt is recorded in `docs/evidence.md`.
 
 These are recorded as **UNPROVEN** in `docs/evidence.md` and are not claimed here:
 
-- **Muse supervisor in use by a friend.** The fresh Muse role probe (V6) has no recorded response, and the friend's own environment has not been tested.
-- **V3 configuration fingerprint.** No post-builder comparison of the OpenCode configuration was recorded. The owner's guarantee that nothing changed is an attestation, not a measurement.
-- **Owner-facing messages.** Verbatim Muse result messages to the owner for V3 and V4 are not recorded.
-- **Builder skill loading.** Skill loading and adherence rest on the builders' own Return self-reports; no load is machine-attested, and one attempt reported none.
-- **Heartbeat is manual.** `scripts/heartbeat.py` reports freshness, but nothing schedules it; the supervisor must run it every 15 minutes and act on STALE or MISSING.
+- **Prototype, local supervised use.** Factory is a working prototype, not a production product; it needs a human supervisor running it locally.
+- **Goal confirmation.** Owner-run only: the owner runs `python scripts/board.py confirm-goal runs/<job>`; unconfirmed or drifted goals refuse board `init --plan`, `plan` and transition to RUNNING.
+- **Supervision depends on heartbeat.** RUNNING work with a heartbeat older than 30 minutes is `SUPERVISION LOST` (`board.py reconcile`/`status` print it and exit nonzero; `reconcile` also frees that work back to TODO, counting the attempt).
+- **Secret scan limits.** The scan matches high-confidence secret patterns only; it is not proof that no secrets are present.
+- **Internal measurement gaps.** OpenCode fingerprint and owner-message checks for V3/V4 are internal measurement gaps, not verified controls.
+- **Muse probe and builder skills.** The fresh Muse role probe (V6) has no recorded response; builder skill loading rests on Return self-reports, with no machine attestation.
 
 ## Safety boundaries
 

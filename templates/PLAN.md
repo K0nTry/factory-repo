@@ -2,6 +2,9 @@
 Context: <repo, baseline commit, date, and why this job exists>
 Plan rev: <rev-token>
 Goal milestone: <M1>
+Goal: <one line: the owner's goal>
+Done means: <observable done condition>
+Not-count example: <what does NOT count as done>
 Design anchors: <doc#heading, ...>
 Reads refs are doc#heading relative to the project root and are validated (see docs/reading-map.md).
 Architecture (ARCH): <the architecture for this job; this section is the ARCH>

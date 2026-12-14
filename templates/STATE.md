@@ -2,6 +2,8 @@
 Job: <job name under runs/>
 Updated: <ISO-8601 time>
 Goal: <one line: the owner's goal>
+Goal confirmed hash: <sha256>
+Goal confirmed at: <ISO-8601 time>
 Phase: setup|split|build <WP-xx>|verify|deliver|judged|STOPPED
 Decisions: <decisions made, comma-separated>
 VERIFIED: <proven items with evidence paths>

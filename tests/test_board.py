@@ -1,14 +1,33 @@
-import subprocess, sys
+import hashlib, subprocess, sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BOARD = ROOT / 'scripts' / 'board.py'
 HEADER = '| WP | Status | Wave | Depends on | Conflicts with | Owner | Attempt | Updated | Note | Ticket |'
+_GOAL_LINES = ['Goal: ship the thing',
+               'Done means: the thing works and the tests pass',
+               'Not-count example: code merged without passing tests']
+_GOAL_REQUEST = ('Please ship the thing: it works end to end and the tests pass; '
+                 'merging code without passing tests would not count.\n')
+_TICKET_SPECS = {}
 
 
 def _run(*args):
     return subprocess.run([sys.executable, str(BOARD), *map(str, args)], capture_output=True,
                           text=True, encoding='utf-8', errors='replace')
+
+
+def _confirm_goal(job):
+    proc = _run('confirm-goal', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return proc
+
+
+def _write_goal_request(job):
+    req = job / 'GOAL-REQUEST.md'
+    if not req.exists():
+        req.write_text(_GOAL_REQUEST, encoding='utf-8')
 
 
 def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
@@ -35,6 +54,10 @@ def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
         lines.append('Reads:')
         lines += [f'- {r}' for r in reads]
     (tdir / f'{wp}.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    _TICKET_SPECS[(str(job), wp)] = dict(
+        wp=wp, deps=deps, may=tuple(may), gate=gate, gate_resource=gate_resource,
+        checks=tuple(checks) if checks else (),
+        reads=tuple(reads) if reads else None, goal=goal, plan_rev=plan_rev)
 
 
 def _wp_section(wp, deps='none', may=('src/a.py',), gate='python gate1.py',
@@ -60,6 +83,7 @@ def _wp_section(wp, deps='none', may=('src/a.py',), gate='python gate1.py',
 
 def _plan_text(specs, rev='r1', frozen='', top_checks=None):
     lines = [f'Plan rev: {rev}', 'Goal milestone: M1', 'Design anchors: docs/arch.md',
+             *_GOAL_LINES,
              f'Frozen: {frozen}' if frozen else 'Frozen: none',
              'Allowed paths: src/, docs/']
     if top_checks:
@@ -74,6 +98,8 @@ def _write_plan(job, text):
     job.mkdir(parents=True, exist_ok=True)
     path = job / 'PLAN.md'
     path.write_text(text, encoding='utf-8')
+    _write_goal_request(job)
+    _confirm_goal(job)
     return path
 
 
@@ -108,8 +134,24 @@ def _sections(out):
 
 
 def _init(job):
+    specs = [s for (j, _wp), s in sorted(_TICKET_SPECS.items()) if j == str(job)]
+    if specs:
+        # Ticket-dir jobs now need a gate-passing PLAN mirroring the tickets,
+        # or plan/transition-to-RUNNING refuse them.
+        rev = next((s['plan_rev'] for s in specs if s['plan_rev']), 'r1')
+        lines = ['# PLAN', f'Plan rev: {rev}', 'Goal milestone: M1',
+                 'Design anchors: docs/arch.md', *_GOAL_LINES, 'Frozen: none',
+                 'Allowed paths: src/, docs/']
+        for s in specs:
+            kw = {k: v for k, v in s.items() if k != 'plan_rev'}
+            lines += _wp_section(**kw)
+        job.mkdir(parents=True, exist_ok=True)
+        (job / 'PLAN.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        _write_goal_request(job)
     proc = _run('init', job)
     assert proc.returncode == 0, proc.stdout + proc.stderr
+    if specs:
+        _confirm_goal(job)
     return proc
 
 
@@ -341,6 +383,7 @@ def test_reconcile_new_and_missing_ticket(tmp_path):
     _ticket(job, 'WP-002', may=('src/a.py',), gate='python gate2.py')
     _init(job)
     (job / 'tickets' / 'WP-002.md').unlink()
+    (job / 'PLAN.md').unlink(missing_ok=True)  # gate fixture PLAN would mask missing-ticket
     _ticket(job, 'WP-003', may=('src/c.py',), gate='python gate3.py')
     proc = _run('reconcile', job)
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -619,3 +662,166 @@ def test_pi_absent_core_flow_dispatches(tmp_path):
     assert _run('reconcile', job).returncode == 0
     out = _run('plan', job, '--slots', '1', '--separate-worktrees').stdout
     assert 'WP-001' in out.split('WAIT:')[0]
+
+
+def _strip_goal_confirmation(job):
+    state = job / 'STATE.md'
+    kept = [l for l in state.read_text(encoding='utf-8').splitlines()
+            if not l.startswith('Goal confirmed')]
+    state.write_text(('\n'.join(kept) + '\n') if kept else '# STATE\n',
+                     encoding='utf-8')
+
+
+def _write_state_updated(job, stamp):
+    (job / 'STATE.md').write_text(f'# STATE\nUpdated: {stamp}\n', encoding='utf-8')
+
+
+def _fresh_stamp():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def test_confirm_goal_happy_hash_and_drift_on_request_and_done_means(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    proc = _run('confirm-goal', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    expected = hashlib.sha256(
+        (job / 'GOAL-REQUEST.md').read_bytes() + b'\n'
+        + '\n'.join(_GOAL_LINES).encode('utf-8')).hexdigest()
+    assert proc.stdout.strip() == f'GOAL CONFIRMED {expected[:12]}'
+    state = (job / 'STATE.md').read_text(encoding='utf-8')
+    assert f'Goal confirmed hash: {expected}' in state
+    assert 'Goal confirmed at: ' in state
+    req = job / 'GOAL-REQUEST.md'
+    req.write_text(req.read_text(encoding='utf-8') + 'drift\n', encoding='utf-8')
+    proc = _run('plan', job, '--slots', '1')
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert 'GOAL GATE:' in proc.stderr and 'DISPATCH' not in proc.stdout
+    assert _run('confirm-goal', job).returncode == 0
+    assert _run('plan', job, '--slots', '1').returncode == 0
+    plan = job / 'PLAN.md'
+    plan.write_text(plan.read_text(encoding='utf-8').replace(
+        'Done means: the thing works and the tests pass',
+        'Done means: the thing works and the tests pass.'), encoding='utf-8')
+    proc = _run('plan', job, '--slots', '1')
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert 'GOAL GATE:' in proc.stderr and 'DISPATCH' not in proc.stdout
+
+
+def test_plan_refuses_missing_request_unconfirmed_and_drifted(tmp_path):
+    for name in ('missing-request', 'unconfirmed', 'drifted'):
+        job = tmp_path / name / 'job'
+        _ticket(job, 'WP-001')
+        _init(job)
+        if name == 'missing-request':
+            (job / 'GOAL-REQUEST.md').unlink()
+        elif name == 'unconfirmed':
+            _strip_goal_confirmation(job)
+        else:
+            req = job / 'GOAL-REQUEST.md'
+            req.write_text(req.read_text(encoding='utf-8') + 'drift\n',
+                           encoding='utf-8')
+        proc = _run('plan', job, '--slots', '1')
+        assert proc.returncode == 2, (name, proc.stdout, proc.stderr)
+        assert 'GOAL GATE:' in proc.stderr and 'DISPATCH' not in proc.stdout, name
+
+
+def test_init_plan_refuses_unconfirmed_goal(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    _strip_goal_confirmation(job)
+    proc = _run('init', job, '--plan', plan)
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert 'GOAL GATE:' in proc.stderr
+    assert not (job / 'BOARD.md').exists()
+
+
+def test_transition_running_refuses_but_blocked_ungated(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    _strip_goal_confirmation(job)
+    proc = _run('transition', job, 'WP-001', 'RUNNING')
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert 'GOAL GATE:' in proc.stderr
+    assert _rows(job)['WP-001'][1] == 'TODO'
+    proc = _run('transition', job, 'WP-001', 'BLOCKED')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _rows(job)['WP-001'][1] == 'BLOCKED'
+
+
+def test_confirm_goal_refuses_missing_not_count_and_placeholder(tmp_path):
+    for name, expect in (('missing', 'Not-count example'), ('placeholder', 'Goal')):
+        job = tmp_path / name / 'job'
+        job.mkdir(parents=True)
+        _write_goal_request(job)
+        text = _plan_text(_two_wp_specs())
+        if name == 'missing':
+            text = '\n'.join(l for l in text.splitlines()
+                             if not l.startswith('Not-count example:')) + '\n'
+        else:
+            text = text.replace('Goal: ship the thing', 'Goal: <one line>')
+        (job / 'PLAN.md').write_text(text, encoding='utf-8')
+        proc = _run('confirm-goal', job)
+        assert proc.returncode == 2, (name, proc.stdout, proc.stderr)
+        assert 'GOAL GATE:' in proc.stderr and expect in proc.stderr, name
+        assert not (job / 'STATE.md').exists(), name
+
+
+def test_reconcile_supervision_lost_fresh_and_old_without_running(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    _write_state_updated(job, '2000-01-01T00:00:00Z')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert ('SUPERVISION LOST: RUNNING work with heartbeat older than 30m '
+            '(STATE 2000-01-01T00:00:00Z)') in proc.stdout
+    row = _rows(job)['WP-001']
+    assert (row[1], row[5], row[6], row[8]) == ('TODO', '-', '1', 'supervision lost')
+    _confirm_goal(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    _write_state_updated(job, _fresh_stamp())
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'SUPERVISION LOST' not in proc.stdout
+    assert _rows(job)['WP-001'][1] == 'RUNNING'
+    (job / 'STATE.md').write_text('# STATE\n', encoding='utf-8')  # fresh, no stamp
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _rows(job)['WP-001'][1] == 'RUNNING'
+    job2 = tmp_path / 'job2'
+    _ticket(job2, 'WP-001')
+    _init(job2)
+    _write_state_updated(job2, '2000-01-01T00:00:00Z')
+    proc = _run('reconcile', job2)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'SUPERVISION LOST' not in proc.stdout
+
+
+def test_status_lost_fresh_and_board_unchanged(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    before = (job / 'BOARD.md').read_bytes()
+    _write_state_updated(job, '2000-01-01T00:00:00Z')
+    proc = _run('status', job)
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert '| WP-001 | RUNNING |' in proc.stdout
+    assert ('SUPERVISION LOST: RUNNING work with heartbeat older than 30m '
+            '(STATE 2000-01-01T00:00:00Z)') in proc.stdout
+    assert (job / 'BOARD.md').read_bytes() == before
+    _write_state_updated(job, _fresh_stamp())
+    proc = _run('status', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert '| WP-001 | RUNNING |' in proc.stdout
+    assert 'SUPERVISION LOST' not in proc.stdout
+    assert (job / 'BOARD.md').read_bytes() == before
+    (job / 'STATE.md').unlink()
+    proc = _run('status', job)
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert '(STATE missing)' in proc.stdout
+    assert (job / 'BOARD.md').read_bytes() == before

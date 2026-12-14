@@ -6,6 +6,9 @@ Design anchors: docs/DESIGN.md#Structure, docs/DESIGN.md#Interfaces, docs/DESIGN
 Frozen: docs/frozen/
 Allowed paths: src/, tests/
 Non-goals: No user accounts, no cloud sync, no mobile app.
+Goal: Build M1 core reminders for the sample reminder CLI.
+Done means: WP-01 and WP-02 gates pass (python -m pytest tests/test_reminder.py -q and python -m pytest tests/test_cli.py -q) and riders can add, list, and complete reminders and see due reminders reported.
+Not-count example: Creating the source files or merging code without the WP gates passing does not count as done.
 
 Work packages:
 ### WP-01: Reminder storage and due logic

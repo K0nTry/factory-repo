@@ -5,6 +5,8 @@ assistant, one orchestrator, free-model builders, and mechanical checks that
 prove work instead of trusting reports. Personal models, accounts and
 connections live in `adapter/`, never in the core.
 
+**Prototype.** Factory is a working prototype for supervised local use, not a production product.
+
 ## Find your role
 
 Read `core/roles.md` for the role list, then your section in `core/flow.md`.
@@ -24,6 +26,7 @@ Act only from that section.
   retries), one correction before any redesign, a timeout per package.
 - One commit per task, only inside the ticket's may-touch list.
 - The ticket is the source of truth; BOARD.md is a computed map. The orchestrator is the sole writer after init; builders never edit BOARD.md.
+- Goal confirmation is owner-run only (`python scripts/board.py confirm-goal runs/<job>`); agents never self-confirm, and unconfirmed or drifted goals refuse board `init --plan`, `plan` and transition to RUNNING.
 
 ## Job files
 
@@ -47,6 +50,6 @@ creates every TODO row at once and tickets dispatch as they lint (see
 - `python scripts/return_check.py` with ticket and Return, plus `--repo .`:
   accept or reject the Return.
 - `python scripts/heartbeat.py` with STATE path and minutes: FRESH, STALE, MISSING.
-- `python scripts/board.py` (init/reconcile/plan/transition): the job task board.
+- `python scripts/board.py` (init/reconcile/plan/transition/confirm-goal/status): the job task board.
 
 This repo's product work: `docs/factory-v1/ROADMAP.md`.
