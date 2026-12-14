@@ -35,11 +35,12 @@ def test_agent_paths_exist():
 
 def test_flow_headings():
     text = (ROOT / 'core' / 'flow.md').read_text(encoding='utf-8')
-    assert len(text.splitlines()) <= 150
+    assert len(text.splitlines()) <= 215
     headings = [line[3:].strip() for line in text.splitlines() if line.startswith('## ')]
     assert headings == [
-        'Owner', 'Supervisor (Muse)', 'Architect', 'Orchestrator', 'Ticket split',
-        'Builder', 'Verify', 'Retry and stop', 'Delivery', 'External judgment', 'Cost',
+        'Owner', 'Supervisor (Muse)', 'New project', 'Architect', 'Orchestrator',
+        'Ticket split', 'Streaming split', 'Amendment rules', 'Builder', 'Verify',
+        'Retry and stop', 'Job close promotion', 'Delivery', 'External judgment', 'Cost',
     ]
 
 

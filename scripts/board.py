@@ -1,0 +1,846 @@
+"""Work-package board: init/reconcile/plan/transition over <jobdir>/BOARD.md."""
+import argparse, re, sys
+from datetime import datetime, timezone
+from itertools import combinations
+from pathlib import Path
+
+HEADER = '| WP | Status | Wave | Depends on | Conflicts with | Owner | Attempt | Updated | Note | Ticket |'
+SEPARATOR = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+STATUSES = {'TODO', 'RUNNING', 'VERIFY', 'DONE', 'BLOCKED', 'STOPPED'}
+ALLOWED = {
+    'TODO': {'RUNNING', 'BLOCKED', 'STOPPED'},
+    'RUNNING': {'VERIFY', 'TODO', 'BLOCKED', 'STOPPED'},
+    'VERIFY': {'DONE', 'TODO', 'BLOCKED', 'STOPPED'},
+    'BLOCKED': {'TODO', 'STOPPED'},
+    'STOPPED': {'TODO'},
+    'DONE': set(),
+}
+WP_RE = re.compile(r'WP-\d+')
+FIELD_RE = re.compile(r'^([A-Za-z][A-Za-z0-9 _/-]*):\s*(.*)$')
+CHECK_RE = re.compile(r'-?\s*(C-\d+):')
+
+
+def now_iso():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def sanitize_cell(value):
+    s = str(value).replace('|', '/').replace('\r', ' ').replace('\n', ' ').strip()
+    return s or '-'
+
+
+def norm_path(p):
+    s = str(p).strip().strip('`"\'')
+    s = s.replace('\\', '/')
+    while s.startswith('./'):
+        s = s[2:]
+    s = re.sub(r'/+', '/', s)
+    if len(s) > 1:
+        s = s.rstrip('/')
+    return s.strip()
+
+
+def norm_read(s):
+    s = str(s).strip().strip('`"\'').strip().replace('\\', '/')
+    while s.startswith('./'):
+        s = s[2:]
+    return re.sub(r'\s+', ' ', s).strip().strip('`"\'').strip()
+
+
+def overlaps(a, b):
+    a, b = norm_path(a), norm_path(b)
+    if not a or not b:
+        return False
+    return a == b or a.startswith(b + '/') or b.startswith(a + '/')
+
+
+def collapse_ws(s):
+    return ' '.join(str(s).replace('`', '').split())
+
+
+def derive_resource(gate, raw, has_raw):
+    v = collapse_ws(raw) if has_raw else ''
+    if v and v.lower() not in ('-', 'none'):
+        return v
+    g = collapse_ws(gate)
+    if not g:
+        return None
+    if 'pytest' in g.lower() or 'unittest' in g.lower():
+        return 'test-suite'
+    return g
+
+
+def _parse_spec_text(text, wp):
+    depends, may, gate_parts, checks, reads = [], [], [], [], []
+    gate_resource_raw, has_gate_resource = '', False
+    plan_rev = ''
+    goal_parts = []
+    in_may = in_reads = in_checks = gate_active = goal_active = False
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if goal_active:
+            if stripped and raw[:1] in (' ', chr(9)):
+                goal_parts.append(stripped)
+                continue
+            goal_active = False
+        if gate_active:
+            if stripped and raw[:1] in (' ', '\t'):
+                gate_parts.append(stripped)
+                continue
+            gate_active = False
+        if not stripped or stripped.startswith('#'):
+            continue
+        if in_checks:
+            cm = CHECK_RE.match(stripped)
+            if cm:
+                if cm.group(1) not in checks:
+                    checks.append(cm.group(1))
+                continue
+        m = FIELD_RE.match(stripped)
+        if m and not stripped.startswith('-'):
+            field = ' '.join(m.group(1).strip().lower().split())
+            rest = m.group(2).strip()
+            if field == 'may touch':
+                in_may, in_reads, in_checks = True, False, False
+                for tok in rest.split(',') if rest else []:
+                    for word in tok.split():
+                        np = norm_path(word)
+                        if np and np.lower() not in ('none', '-') and np not in may:
+                            may.append(np)
+                continue
+            in_may = False
+            if field in ('read', 'reads'):
+                in_reads, in_checks = True, False
+                for part in re.split(r'[;,]', rest):
+                    nr = norm_read(part)
+                    if nr and nr.lower() not in ('none', '-') and nr not in reads:
+                        reads.append(nr)
+            elif field == 'checks':
+                in_checks, in_reads = True, False
+                for cid in re.findall(r'C-\d+', rest):
+                    if cid not in checks:
+                        checks.append(cid)
+            elif field == 'plan rev':
+                in_reads = in_checks = False
+                words = rest.split()
+                plan_rev = words[0].strip('`"\'') if words else ''
+            elif field == 'depends on':
+                in_reads = in_checks = False
+                for tok in WP_RE.findall(rest):
+                    if tok not in depends:
+                        depends.append(tok)
+            elif field == 'gate resource':
+                in_reads = in_checks = False
+                has_gate_resource, gate_resource_raw = True, rest
+            elif field == 'goal':
+                in_reads = in_checks = False
+                goal_parts = [rest] if rest else []
+                goal_active = True
+            elif field == 'gate':
+                in_reads = in_checks = False
+                gate_parts = [rest] if rest else []
+                gate_active = True
+            else:
+                in_reads = in_checks = False
+            continue
+        if in_may and stripped.startswith('-'):
+            content = stripped[1:].strip()
+            if content:
+                np = norm_path(content.split(',')[0].split()[0]) if content.split() else ''
+                if np and np.lower() not in ('none', '-') and np not in may:
+                    may.append(np)
+            continue
+        if in_reads and stripped.startswith('-'):
+            nr = norm_read(stripped[1:].strip())
+            if nr and nr.lower() not in ('none', '-') and nr not in reads:
+                reads.append(nr)
+            continue
+    gate = ' '.join(' '.join(gate_parts).split())
+    return {'wp': wp, 'depends': depends, 'may': may, 'gate': gate,
+            'resource': derive_resource(gate, gate_resource_raw, has_gate_resource),
+            'checks': sorted(checks), 'reads': reads, 'plan_rev': plan_rev, 'goal': collapse_ws(' '.join(goal_parts))}
+
+
+def parse_ticket(path):
+    text = Path(path).read_text(encoding='utf-8', errors='replace')
+    heading = re.search(r'^#\s*(WP-\d+)', text, re.M)
+    stem = Path(path).stem if re.fullmatch(r'WP-\d+', Path(path).stem) else None
+    wp = stem or (heading.group(1) if heading else Path(path).stem)
+    return _parse_spec_text(text, wp)
+
+
+def parse_plan(path):
+    text = Path(path).read_text(encoding='utf-8', errors='replace')
+    lines = text.splitlines()
+    heads = []
+    for i, raw in enumerate(lines):
+        m = re.match(r'^#{1,4}\s*(WP-\d+)\b', raw.strip())
+        if m:
+            heads.append((i, m.group(1)))
+    top_lines = lines[:heads[0][0]] if heads else lines
+    rev, frozen, global_checks = '', [], []
+    goal_milestone = design_anchors = ''
+    in_frozen = in_checks = False
+    for raw in top_lines:
+        stripped = raw.strip()
+        if not stripped or stripped.startswith('#'):
+            continue
+        if in_checks:
+            cm = CHECK_RE.match(stripped)
+            if cm:
+                if cm.group(1) not in global_checks:
+                    global_checks.append(cm.group(1))
+                continue
+        m = FIELD_RE.match(stripped)
+        if m and not stripped.startswith('-'):
+            field = ' '.join(m.group(1).strip().lower().split())
+            rest = m.group(2).strip()
+            if field == 'plan rev':
+                words = rest.split()
+                rev = words[0].strip('`"\'') if words else ''
+                in_frozen = in_checks = False
+            elif field == 'frozen':
+                in_frozen, in_checks = True, False
+                for tok in rest.split(',') if rest else []:
+                    for word in tok.split():
+                        np = norm_path(word)
+                        if np and np.lower() not in ('none', '-') and np not in frozen:
+                            frozen.append(np)
+            elif field == 'checks':
+                in_checks, in_frozen = True, False
+                cm = re.match(r'(C-\d+):', rest)
+                if cm and cm.group(1) not in global_checks:
+                    global_checks.append(cm.group(1))
+            elif field == 'goal milestone':
+                goal_milestone = collapse_ws(rest)
+                in_frozen = in_checks = False
+            elif field == 'design anchors':
+                design_anchors = rest.strip()
+                in_frozen = in_checks = False
+            else:
+                in_frozen = in_checks = False
+            continue
+        if in_frozen and stripped.startswith('-'):
+            content = stripped[1:].strip()
+            if content:
+                np = norm_path(content.split(',')[0].split()[0]) if content.split() else ''
+                if np and np.lower() not in ('none', '-') and np not in frozen:
+                    frozen.append(np)
+    wps, order, duplicates = {}, [], []
+    for idx, (start, wp) in enumerate(heads):
+        end = heads[idx + 1][0] if idx + 1 < len(heads) else len(lines)
+        spec = _parse_spec_text('\n'.join(lines[start:end]), wp)
+        if wp in wps:
+            if wp not in duplicates:
+                duplicates.append(wp)
+            continue
+        wps[wp] = spec
+        order.append(wp)
+    return {'rev': rev, 'frozen': frozen, 'wps': wps, 'order': order,
+            'duplicates': duplicates, 'global_checks': global_checks, 'goal_milestone': goal_milestone, 'design_anchors': design_anchors}
+
+
+def parse_tickets(jobdir):
+    tickets, flags = {}, []
+    tdir = Path(jobdir) / 'tickets'
+    files = sorted(tdir.glob('*.md')) if tdir.is_dir() else []
+    for path in files:
+        t = parse_ticket(path)
+        if t['wp'] in tickets:
+            flags.append(f"FLAG {t['wp']}: duplicate WP ({path.name})")
+            continue
+        tickets[t['wp']] = t
+    return tickets, flags
+
+
+def compute_waves(tickets):
+    waves, cycles, seen_cycles, stack = {}, [], set(), []
+
+    def visit(wp):
+        if wp in waves:
+            return waves[wp]
+        if wp in stack:
+            cyc = stack[stack.index(wp):] + [wp]
+            key = frozenset(cyc)
+            if key not in seen_cycles:
+                seen_cycles.add(key)
+                cycles.append(cyc)
+            return None
+        stack.append(wp)
+        unresolved, maxw = False, 0
+        for dep in tickets[wp]['depends']:
+            if dep not in tickets:
+                unresolved = True
+            else:
+                dw = visit(dep)
+                if dw is None:
+                    unresolved = True
+                else:
+                    maxw = max(maxw, dw)
+        stack.pop()
+        waves[wp] = None if unresolved else maxw + 1
+        return waves[wp]
+
+    for wp in sorted(tickets):
+        visit(wp)
+    return waves, cycles
+
+
+def compute_conflicts(tickets):
+    conf = {wp: set() for wp in tickets}
+    for a, b in combinations(sorted(tickets), 2):
+        ta, tb = tickets[a], tickets[b]
+        hit = any(overlaps(p, q) for p in ta['may'] for q in tb['may'])
+        if not hit and ta['resource'] and tb['resource'] and ta['resource'] == tb['resource']:
+            hit = True
+        if hit:
+            conf[a].add(b)
+            conf[b].add(a)
+    return {wp: sorted(s) for wp, s in conf.items()}
+
+
+def wave_flags(tickets, waves, cycles):
+    flags = []
+    cycle_members = set()
+    for cyc in cycles:
+        cycle_members.update(cyc)
+    for wp in sorted(tickets):
+        for dep in tickets[wp]['depends']:
+            if dep not in tickets:
+                flags.append(f'FLAG {wp}: missing dependency {dep}')
+    for cyc in sorted(cycles, key=lambda c: c[0]):
+        flags.append(f"FLAG cycle: {' -> '.join(cyc)}")
+    for wp in sorted(tickets):
+        if waves.get(wp) is not None or wp in cycle_members:
+            continue
+        if any(d not in tickets for d in tickets[wp]['depends']):
+            continue
+        bad = next((d for d in tickets[wp]['depends']
+                    if d in tickets and waves.get(d) is None), None)
+        if bad:
+            flags.append(f'FLAG {wp}: unresolved dependency {bad}')
+    return flags
+
+
+def frozen_flags(tickets, frozen):
+    flags = []
+    for wp in sorted(tickets):
+        for p in tickets[wp]['may']:
+            for f in frozen:
+                if overlaps(p, f):
+                    flags.append(f'FLAG {wp}: frozen overlap {p}')
+                    break
+    return flags
+
+
+def parse_frozen(s):
+    return [norm_path(x) for x in str(s).split(',') if x.strip()]
+
+
+def plan_lint(plan, frozen=()):
+    flags = []
+    wps = plan['wps']
+    if not plan.get('goal_milestone'):
+        flags.append('FLAG PLAN: missing Goal milestone')
+    if not plan.get('design_anchors'):
+        flags.append('FLAG PLAN: missing Design anchors')
+    merged = list(plan.get('frozen', []))
+    for f in frozen:
+        if f not in merged:
+            merged.append(f)
+    waves, cycles = compute_waves(wps)
+    flags.extend(wave_flags(wps, waves, cycles))
+    flags.extend(frozen_flags(wps, merged))
+    assigned = {}
+    for wp in sorted(wps):
+        if not wps[wp]['may']:
+            flags.append(f'FLAG {wp}: missing May touch')
+        if not wps[wp]['gate'].strip('`"\' '):
+            flags.append(f'FLAG {wp}: missing Gate')
+        if not wps[wp].get('goal'):
+            flags.append(f'FLAG {wp}: missing Goal')
+        if len(wps[wp].get('goal', '')) > 240:
+            flags.append(f'FLAG {wp}: Goal too long')
+        if len(wps[wp].get('goal', '')) > 240:
+            flags.append(f'FLAG {wp}: Goal too long')
+        for cid in wps[wp].get('checks', []):
+            assigned.setdefault(cid, []).append(wp)
+    for cid in sorted(assigned):
+        if len(assigned[cid]) > 1:
+            flags.append(f"FLAG {cid}: duplicate Check assignment ({', '.join(assigned[cid])})")
+    for cid in plan.get('global_checks', []):
+        if cid not in assigned:
+            flags.append(f'FLAG {cid}: missing Check assignment')
+    return flags
+
+
+def ticket_state(wp, tickets, plan):
+    if wp not in tickets:
+        return 'MISSING'
+    t = tickets[wp]
+    if not t['may'] or not t['gate'].strip('`"\' '):
+        return 'STALE'
+    if not t.get('goal'):
+        return 'STALE'
+    if plan is None:
+        return 'LINTED'
+    if wp not in plan['wps']:
+        return 'STALE'
+    p = plan['wps'][wp]
+    if set(t['depends']) != set(p['depends']):
+        return 'STALE'
+    if set(t['may']) != set(p['may']):
+        return 'STALE'
+    if t['resource'] != p['resource']:
+        return 'STALE'
+    if set(t.get('checks', [])) != set(p.get('checks', [])):
+        return 'STALE'
+    if t.get('goal', '') != p.get('goal', ''):
+        return 'STALE'
+    if p.get('reads') or t.get('reads'):
+        if set(t.get('reads', [])) != set(p.get('reads', [])):
+            return 'STALE'
+    if plan.get('rev') and t.get('plan_rev') and plan['rev'] != t['plan_rev']:
+        return 'STALE'
+    return 'LINTED'
+
+
+def load_plan(job, explicit=None):
+    p = Path(explicit) if explicit else Path(job) / 'PLAN.md'
+    if not p.is_file():
+        return None
+    return parse_plan(p)
+
+
+def wp_tokens(cell):
+    out = []
+    for tok in WP_RE.findall(cell or ''):
+        if tok not in out:
+            out.append(tok)
+    return out
+
+
+def parse_board(path):
+    rows = []
+    for line in Path(path).read_text(encoding='utf-8', errors='replace').splitlines():
+        s = line.strip()
+        if not s.startswith('|'):
+            continue
+        body = s[1:]
+        if body.endswith('|'):
+            body = body[:-1]
+        cells = [c.strip() for c in body.split('|')]
+        if not cells or cells[0] == 'WP':
+            continue
+        if all(re.fullmatch(r':?-{3,}:?', c) for c in cells):
+            continue
+        if len(cells) < 9:
+            cells += ['-'] * (9 - len(cells))
+        if len(cells) == 9:
+            cells.append('-')
+        elif len(cells) > 10:
+            cells = cells[:8] + ['|'.join(cells[8:-1]).strip(), cells[-1]]
+        if not cells[0]:
+            continue
+        try:
+            attempt = int(cells[6])
+        except ValueError:
+            attempt = 0
+        rows.append({
+            'wp': cells[0], 'status': cells[1].upper(), 'wave': cells[2] or '-',
+            'depends': wp_tokens(cells[3]), 'conflicts': wp_tokens(cells[4]),
+            'owner': cells[5] or '-', 'attempt': attempt,
+            'updated': cells[7] or '-', 'note': cells[8] or '-',
+            'ticket': cells[9] or '-',
+        })
+    return rows
+
+
+def format_row(r):
+    depends = ', '.join(r['depends']) or '-'
+    conflicts = ', '.join(r['conflicts']) or '-'
+    return (f"| {r['wp']} | {r['status']} | {r['wave'] or '-'} | {depends} | {conflicts} "
+            f"| {sanitize_cell(r['owner'])} | {r['attempt']} | {r['updated'] or '-'} "
+            f"| {sanitize_cell(r['note'])} | {sanitize_cell(r.get('ticket', '-'))} |")
+
+
+def write_board(path, rows):
+    text = '\n'.join([HEADER, SEPARATOR] + [format_row(r) for r in rows]) + '\n'
+    Path(path).write_text(text, encoding='utf-8')
+
+
+def parse_time(s):
+    s = str(s).strip().strip('`"\'')
+    if not s or s == '-':
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace('Z', '+00:00'))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        pass
+    for fmt in ('%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d'):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
+def cmd_init(args):
+    job = Path(args.jobdir)
+    if getattr(args, 'plan', None):
+        plan_path = Path(args.plan)
+        if not plan_path.is_file():
+            print(f'error: plan missing: {plan_path}', file=sys.stderr)
+            return 2
+        plan = parse_plan(plan_path)
+        flags = plan_lint(plan, parse_frozen(args.frozen))
+        if flags:
+            for f in flags:
+                print(f)
+            return 1
+        wps = plan['wps']
+        waves, _cycles = compute_waves(wps)
+        conflicts = compute_conflicts(wps)
+        tickets, dup_flags = parse_tickets(job)
+        job.mkdir(parents=True, exist_ok=True)
+        now = now_iso()
+        rows = [{
+            'wp': wp, 'status': 'TODO', 'ticket': ticket_state(wp, tickets, plan),
+            'wave': str(waves[wp]) if waves[wp] is not None else '-',
+            'depends': list(wps[wp]['depends']), 'conflicts': conflicts[wp],
+            'owner': '-', 'attempt': 0, 'updated': now, 'note': '-',
+        } for wp in sorted(wps)]
+        write_board(job / 'BOARD.md', rows)
+        for f in dup_flags:
+            print(f)
+        return 1 if dup_flags else 0
+    tdir = job / 'tickets'
+    if not tdir.is_dir():
+        print(f'error: tickets directory missing: {tdir}', file=sys.stderr)
+        return 2
+    if not sorted(tdir.glob('*.md')):
+        print(f'error: no tickets in: {tdir}', file=sys.stderr)
+        return 2
+    plan = load_plan(job)
+    tickets, flags = parse_tickets(job)
+    frozen = parse_frozen(args.frozen)
+    waves, cycles = compute_waves(tickets)
+    conflicts = compute_conflicts(tickets)
+    for wp in sorted(tickets):
+        if not tickets[wp]['may']:
+            flags.append(f'FLAG {wp}: missing May touch')
+        if not tickets[wp]['gate'].strip('`"\' '):
+            flags.append(f'FLAG {wp}: missing Gate')
+    flags.extend(frozen_flags(tickets, frozen))
+    flags.extend(wave_flags(tickets, waves, cycles))
+    now = now_iso()
+    rows = [{
+        'wp': wp, 'status': 'TODO', 'ticket': ticket_state(wp, tickets, plan),
+        'wave': str(waves[wp]) if waves[wp] is not None else '-',
+        'depends': list(tickets[wp]['depends']), 'conflicts': conflicts[wp],
+        'owner': '-', 'attempt': 0, 'updated': now, 'note': '-',
+    } for wp in sorted(tickets)]
+    write_board(job / 'BOARD.md', rows)
+    for f in flags:
+        print(f)
+    return 1 if flags else 0
+
+
+def cmd_reconcile(args):
+    job = Path(args.jobdir)
+    board_path = job / 'BOARD.md'
+    if not board_path.is_file():
+        print(f'error: board missing: {board_path}', file=sys.stderr)
+        return 2
+    rows = parse_board(board_path)
+    tickets, flags = parse_tickets(job)
+    plan = load_plan(job)
+    cli_frozen = parse_frozen(args.frozen)
+    source = {}
+    if plan:
+        source.update(plan['wps'])
+    source.update(tickets)
+    waves, cycles = compute_waves(source)
+    conflicts = compute_conflicts(source)
+    flags.extend(frozen_flags(source, cli_frozen))
+    flags.extend(wave_flags(source, waves, cycles))
+    verified = set()
+    state = job / 'STATE.md'
+    if state.is_file():
+        for line in state.read_text(encoding='utf-8', errors='replace').splitlines():
+            s = line.lstrip()
+            if s.startswith('VERIFIED:'):
+                verified.update(WP_RE.findall(s))
+    now = now_iso()
+    existing = {r['wp'] for r in rows}
+    for r in rows:
+        wp = r['wp']
+        before = (r['status'], r['wave'], tuple(r['depends']), tuple(r['conflicts']))
+        if wp in source and r['status'] not in ('RUNNING', 'VERIFY', 'DONE'):
+            r['wave'] = str(waves[wp]) if waves[wp] is not None else '-'
+            r['depends'] = list(source[wp]['depends'])
+            r['conflicts'] = list(conflicts[wp])
+        elif wp not in source:
+            flags.append(f'FLAG {wp}: missing ticket')
+            r['wave'] = '-'
+        r['ticket'] = ticket_state(wp, tickets, plan)
+        if r['status'] == 'RUNNING' and (job / 'returns' / f'{wp}.md').is_file():
+            r['status'] = 'VERIFY'
+        if wp in verified:
+            r['status'] = 'DONE'
+        after = (r['status'], r['wave'], tuple(r['depends']), tuple(r['conflicts']))
+        if after != before:
+            r['updated'] = now
+    for wp in sorted(source):
+        if wp in existing:
+            continue
+        src = source[wp]
+        rows.append({
+            'wp': wp, 'status': 'DONE' if wp in verified else 'TODO',
+            'ticket': ticket_state(wp, tickets, plan),
+            'wave': str(waves[wp]) if waves[wp] is not None else '-',
+            'depends': list(src['depends']), 'conflicts': conflicts[wp],
+            'owner': '-', 'attempt': 0, 'updated': now, 'note': '-',
+        })
+    now_dt = datetime.now(timezone.utc)
+    for r in rows:
+        if r['status'] != 'RUNNING':
+            continue
+        ts = parse_time(r['updated'])
+        if ts is not None and (now_dt - ts).total_seconds() > args.stale_minutes * 60:
+            flags.append(f"FLAG {r['wp']}: stale RUNNING since {r['updated']} (>{args.stale_minutes}m)")
+    rows.sort(key=lambda r: r['wp'])
+    by_wp = {r['wp']: r for r in rows}
+    extra_wps = []
+    if plan:
+        for wp in sorted(tickets):
+            if wp not in plan['wps']:
+                extra_wps.append(wp)
+                flags.append(f'FLAG {wp}: extra ticket not in PLAN')
+    split_pending = stale_todo = False
+    for r in rows:
+        wp = r['wp']
+        if r.get('ticket') == 'STALE' and r['status'] in ('TODO', 'RUNNING', 'VERIFY'):
+            if r['status'] == 'TODO':
+                stale_todo = True
+            flags.append(f'FLAG {wp}: stale ticket (Ticket STALE)')
+        elif r.get('ticket') == 'STALE' and r['status'] == 'DONE':
+            flags.append(f'FLAG {wp}: stale ticket on DONE WP (Ticket STALE)')
+        if plan and r['status'] == 'TODO' and r.get('ticket') == 'MISSING':
+            if all(d in by_wp and by_wp[d]['status'] == 'DONE' for d in r['depends']):
+                split_pending = True
+                flags.append(f'FLAG {wp}: split-pending: missing ticket (Ticket MISSING)')
+    write_board(board_path, rows)
+    cannot_close = False
+    if getattr(args, 'close_check', False):
+        not_done = [r for r in rows if r['status'] != 'DONE']
+        bad_ticket = bool(plan) and any(r.get('ticket') != 'LINTED' for r in rows)
+        if not_done or split_pending or extra_wps or stale_todo or bad_ticket:
+            cannot_close = True
+            for r in not_done:
+                flags.append(f"FLAG {r['wp']}: not DONE ({r['status']})")
+    print('\n'.join(flags) if flags else 'OK')
+    return 1 if cannot_close else 0
+
+
+def wave_sort(r):
+    try:
+        return int(r['wave'])
+    except (TypeError, ValueError):
+        return 10 ** 9
+
+
+def cmd_plan(args):
+    job = Path(args.jobdir)
+    board_path = job / 'BOARD.md'
+    if not board_path.is_file():
+        print(f'error: board missing: {board_path}', file=sys.stderr)
+        return 2
+    rows = parse_board(board_path)
+    by_wp = {r['wp']: r for r in rows}
+    plan = load_plan(job)
+    tickets, _ = parse_tickets(job)
+    active = sum(1 for r in rows if r['status'] in ('RUNNING', 'VERIFY'))
+    verify_count = sum(1 for r in rows if r['status'] == 'VERIFY')
+    if args.separate_worktrees:
+        new_allowed = max(0, args.slots - active)
+    else:
+        new_allowed = max(0, min(args.slots, 1 - active))
+    verify_full = args.verify_slots is not None and verify_count >= args.verify_slots
+    if verify_full:
+        new_allowed = 0
+    reserved = {}
+    for r in rows:
+        if r['status'] not in ('RUNNING', 'VERIFY'):
+            continue
+        if r['wp'] in tickets:
+            t = tickets[r['wp']]
+            reserved[r['wp']] = (list(t['may']), t['resource'])
+        elif plan and r['wp'] in plan['wps']:
+            p = plan['wps'][r['wp']]
+            reserved[r['wp']] = (list(p['may']), p['resource'])
+    wait, eligible = [], []
+    for r in rows:
+        wp = r['wp']
+        if r['status'] == 'BLOCKED':
+            wait.append((wave_sort(r), wp, 'blocked'))
+            continue
+        if r['status'] != 'TODO':
+            continue
+        if plan and wp in plan['wps']:
+            deps = list(plan['wps'][wp]['depends'])
+        elif wp in tickets:
+            deps = list(tickets[wp]['depends'])
+        else:
+            deps = list(r['depends'])
+        if plan:
+            unresolved = next((d for d in deps if d not in by_wp), None)
+        else:
+            unresolved = next((d for d in deps if d not in by_wp or d not in tickets), None)
+        if unresolved is None and r['wave'] == '-':
+            unresolved = next(
+                (d for d in deps
+                 if d in by_wp and (by_wp[d]['wave'] == '-' or by_wp[d]['status'] != 'DONE')),
+                deps[0] if deps else '-')
+        if unresolved is not None:
+            wait.append((wave_sort(r), wp, f'unresolved dependency {unresolved}'))
+            continue
+        waiting = next(((d, by_wp[d]['status']) for d in deps
+                        if d in by_wp and by_wp[d]['status'] != 'DONE'), None)
+        if waiting:
+            wait.append((wave_sort(r), wp,
+                         f'waiting dependency {waiting[0]} ({waiting[1]})'))
+            continue
+        state = ticket_state(wp, tickets, plan)
+        if state != 'LINTED':
+            wait.append((wave_sort(r), wp, f'split-pending (Ticket {state})'))
+            continue
+        if r['attempt'] >= 3:
+            wait.append((wave_sort(r), wp, f"attempt cap reached ({r['attempt']}/3)"))
+            continue
+        eligible.append(r)
+    eligible.sort(key=lambda r: (wave_sort(r), r['wp']))
+    dispatch, selected = [], 0
+    for r in eligible:
+        wp, t = r['wp'], tickets[r['wp']]
+        may_owner = next((o for o in sorted(reserved)
+                          if any(overlaps(p, q) for p in t['may'] for q in reserved[o][0])),
+                         None)
+        if may_owner:
+            wait.append((wave_sort(r), wp, f'lock conflict with {may_owner} (may-touch)'))
+            continue
+        gate_owner = None
+        if t['resource']:
+            gate_owner = next((o for o in sorted(reserved)
+                               if reserved[o][1] and reserved[o][1] == t['resource']), None)
+        if gate_owner:
+            wait.append((wave_sort(r), wp,
+                         f'lock conflict with {gate_owner} (gate-resource: {t["resource"]})'))
+            continue
+        if verify_full:
+            wait.append((wave_sort(r), wp, 'verify capacity full'))
+            continue
+        if selected >= new_allowed:
+            wait.append((wave_sort(r), wp, 'no free slot'))
+            continue
+        dispatch.append(r)
+        selected += 1
+        reserved[wp] = (list(t['may']), t['resource'])
+    wait.sort(key=lambda x: (x[0], x[1]))
+    print('DISPATCH NOW:')
+    if dispatch:
+        for r in dispatch:
+            print(f"- {r['wp']} (wave {r['wave']}, attempt {r['attempt']})")
+    else:
+        print('- none')
+    print('WAIT:')
+    if wait:
+        for _, wp, reason in wait:
+            print(f'- {wp}: {reason}')
+    else:
+        print('- none')
+    return 0
+
+
+def cmd_transition(args):
+    job = Path(args.jobdir)
+    board_path = job / 'BOARD.md'
+    if not board_path.is_file():
+        print(f'error: board missing: {board_path}', file=sys.stderr)
+        return 2
+    rows = parse_board(board_path)
+    row = next((r for r in rows if r['wp'] == args.wp), None)
+    if row is None:
+        print(f'error: unknown WP: {args.wp}', file=sys.stderr)
+        return 2
+    target = str(args.status).upper()
+    current = row['status']
+    provided = args.owner is not None or args.attempt is not None or args.note is not None
+    valid = target in STATUSES and (
+        (target == current and provided) or target in ALLOWED.get(current, set()))
+    if args.attempt is not None and args.attempt < 0:
+        valid = False
+    if not valid:
+        print(f'error: invalid transition {current}->{target} for {args.wp}',
+              file=sys.stderr)
+        return 1
+    if args.attempt is not None:
+        row['attempt'] = args.attempt
+    elif current == 'VERIFY' and target in ('TODO', 'BLOCKED'):
+        row['attempt'] += 1
+    row['status'] = target
+    if args.owner is not None:
+        row['owner'] = sanitize_cell(args.owner)
+    if args.note is not None:
+        row['note'] = sanitize_cell(args.note)
+    plan = load_plan(job)
+    if plan is not None:
+        tickets, _flags = parse_tickets(job)
+        row['ticket'] = ticket_state(row['wp'], tickets, plan)
+    row['updated'] = now_iso()
+    write_board(board_path, rows)
+    print(format_row(row))
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Work-package board.')
+    sub = parser.add_subparsers(dest='command', required=True)
+    p = sub.add_parser('init')
+    p.add_argument('jobdir')
+    p.add_argument('--frozen', default='')
+    p.add_argument('--plan', default=None)
+    p = sub.add_parser('reconcile')
+    p.add_argument('jobdir')
+    p.add_argument('--stale-minutes', type=int, default=60)
+    p.add_argument('--frozen', default='')
+    p.add_argument('--close-check', action='store_true')
+    p = sub.add_parser('plan')
+    p.add_argument('jobdir')
+    p.add_argument('--slots', type=int, required=True)
+    p.add_argument('--verify-slots', type=int, default=None)
+    p.add_argument('--separate-worktrees', action='store_true')
+    p = sub.add_parser('transition')
+    p.add_argument('jobdir')
+    p.add_argument('wp')
+    p.add_argument('status')
+    p.add_argument('--owner', default=None)
+    p.add_argument('--attempt', type=int, default=None)
+    p.add_argument('--note', default=None)
+    args = parser.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+    if args.command == 'init':
+        return cmd_init(args)
+    if args.command == 'reconcile':
+        return cmd_reconcile(args)
+    if args.command == 'plan':
+        return cmd_plan(args)
+    return cmd_transition(args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

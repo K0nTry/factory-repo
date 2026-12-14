@@ -28,6 +28,18 @@ Silent unless exception, decision, or paid call.
 - Never relays between orchestrator and builders; they use STATE and tickets.
 Done when STATE says who supervises, which calls are paid, and the limits.
 
+## New project
+
+New project: `python scripts/init_project.py init-project <target>`, then
+`python scripts/init_project.py init-job <target> <job>`. Existing project:
+init-job only.
+- A missing project doc starts as a DRAFT stub; the owner confirms it before
+  use. The architect invents nothing: never fabricate content to fill a stub.
+- Project docs are not edited mid-job; changes wait for job-close promotion
+  (below) or a Change Request.
+- Who reads what: `docs/reading-map.md`.
+Done when the project docs exist and are confirmed, and the job folder stands.
+
 ## Architect
 
 One plan-mode call, paid. Input: the supervisor's scope and the target repo.
@@ -43,7 +55,7 @@ never fixes code.
 1. Preflight: clean `git status --porcelain`, recorded HEAD, Python and pytest present.
 2. Job setup in the target: one disposable work branch (default branch
    untouched); job paths in `.git/info/exclude`, never the owner's .gitignore;
-   `runs/<job>/` with the plan, STATE, tickets/, returns/, evidence/, rejected/;
+   `runs/<job>/` with the plan, STATE, BOARD.md, tickets/, returns/, evidence/, rejected/;
    GSD Core installed locally, home redirected inside the repo, never global:
    `npx -y @opengsd/gsd-core@latest --opencode --local --no-legacy-cleanup`
    with `GSD_HOME` set to the repo's local folder and no `--global`.
@@ -52,7 +64,7 @@ never fixes code.
    empty. Any failure: delete the local GSD folders, run the job as GSD-lite,
    record it in STATE, tell the supervisor, continue.
 4. Dispatch one package per attempt, record base, attempt number and model in
-   STATE. Do not poll; act on the completion notification.
+   STATE. Order: reconcile -> plan -> transition to RUNNING before dispatch -> verify transitions (accept VERIFY->DONE, reject VERIFY->TODO/BLOCKED with Attempt+1 releasing locks). Do not poll; act on the completion notification.
 5. Verify each Return as its own stage (see Verify); accept, reject, or stop.
 Done when every package in the plan is accepted or stopped with a reason.
 
@@ -64,8 +76,45 @@ depends on, may touch, context, tasks, checks, gate, return, and the builder
 rules block word for word. Invent nothing.
 Orchestrator checks with `python scripts/ticket_lint.py` over the job PLAN and
 tickets and compares may-touch and gates to the plan. A failed split is resent
-with the lint errors (two retries, then rotated); three failures go to the supervisor.
+with the lint errors (two retries, then rotated); three failures go to the supervisor. The splitter creates the initial TODO rows deterministically with `python scripts/board.py init runs/<job> --plan runs/<job>/PLAN.md` (computed Wave/Conflicts; flags cycles, missing May touch, missing Gate); afterwards the orchestrator alone transitions rows. Streaming init/dispatch:
+see Streaming split below.
 Done when lint passes and the tickets match the plan.
+
+## Streaming split
+
+Splitting streams; the board is complete before the tickets are.
+- `python scripts/board.py init runs/<job> --plan <PLAN.md>` from the locked
+  PLAN creates every WP TODO row immediately. Ticket is derived
+  (MISSING/LINTED/STALE), script-computed, never hand-set.
+- When a ticket file lands and lints (Ticket LINTED), its WP is READY and
+  can dispatch while later WPs are still split-pending: dispatch only TODO +
+  deps DONE + Ticket LINTED + no lock collision + free slot/verify capacity.
+- Goal is the assignment identity: the locked PLAN Goal verbatim in every
+  ticket for the WP, identical across retries and provider/model rotation
+  (only state/attempt/correction note changes). Missing Goal fails PLAN
+  lint; missing/drifted Goal makes the ticket STALE and undispatchable.
+  The Return reports outcome/evidence against the Goal.
+- Goal is the assignment identity: the locked PLAN Goal verbatim in every
+  ticket for the WP, identical across retries and provider/model rotation
+  (only state/attempt/correction note changes). Missing Goal fails PLAN
+  lint; missing/drifted Goal makes the ticket STALE and undispatchable.
+  The Return reports outcome/evidence against the Goal.
+- Split-pending is an error flag in reconcile only when deps are DONE and
+  the ticket is not LINTED.
+- Split order: critical-path and their dependents first; lookahead one
+  wave / N; an interface-dependent ticket is written only after its
+  predecessor is DONE.
+Done when every WP has a board row and the first wave has LINTED tickets.
+
+## Amendment rules
+
+- A TODO ticket that drifts from the locked PLAN rev is STALE: re-split and
+  re-lint it before dispatch.
+- RUNNING and VERIFY tickets are never silently changed: stop and raise
+  NEEDS-DECISION, or return the WP to TODO via a board transition under the
+  attempt rules.
+- DONE is never rewritten: changes go in a new WP.
+Done when no in-flight ticket diverges from the locked PLAN rev.
 
 ## Builder
 
@@ -73,6 +122,8 @@ Free models, small context, one package per attempt, its own thread. Load the
 skills, then do the ticket as written.
 - GSD Core execution-only if installed in the folder, else GSD-lite: do the
   tasks in order, run the Gate after each, one commit per task, write the Return.
+- Read only the ticket's Read: sections plus its May-touch files. A conflict
+  between the ticket and a listed section is NEEDS-DECISION: stop.
 - Edit and commit only may-touch files. No `git add -f`; never commit job files,
   `GATES.md`, or tool state.
 - Never push, merge, rebase, reset, switch branches, or touch the default branch.
@@ -100,7 +151,7 @@ Done when STATE shows the package accepted with its evidence.
 ## Retry and stop
 
 - Reject, not scope: save the diff to the rejected folder, reset the work branch
-  to base, clean untracked files, increment the attempt, retry with another free model.
+  to base, clean untracked files, increment the attempt, retry with another free model. A provider limit/rotation stays RUNNING with the new Owner (attempt unchanged); BLOCKED only when a decision is needed.
 - Scope drift or a moved default branch: reset the same way, then stop at once
   and hand to the supervisor. The supervisor decides retry or Change Request.
 - 3 attempts failed: stop to the supervisor with the package, the three reasons,
@@ -113,6 +164,18 @@ Done when STATE shows the package accepted with its evidence.
 - Default branch moved: save the stray commits under a rescue ref, restore the
   recorded baseline, stop to the supervisor.
 Done when the package is accepted or the stop is recorded with its reason.
+
+## Job close promotion
+
+Before close, promote confirmed outcomes into the project docs; chat and job
+records are not the project memory.
+- ROADMAP: milestone status updated to what was verified.
+- DESIGN: structure/interfaces/frozen changes from verified work.
+- DECISIONS: append the decisions taken; never rewrite history.
+- Project STATE (not job STATE): last verified, next step, current milestone.
+Partial coverage blocks close — `python scripts/board.py reconcile
+runs/<job> --close-check` must pass — but never blocks dispatch.
+Done when the checklist is complete and the close check passes.
 
 ## Delivery
 

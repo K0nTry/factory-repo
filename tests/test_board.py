@@ -1,0 +1,621 @@
+import subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BOARD = ROOT / 'scripts' / 'board.py'
+HEADER = '| WP | Status | Wave | Depends on | Conflicts with | Owner | Attempt | Updated | Note | Ticket |'
+
+
+def _run(*args):
+    return subprocess.run([sys.executable, str(BOARD), *map(str, args)], capture_output=True,
+                          text=True, encoding='utf-8', errors='replace')
+
+
+def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
+            gate_resource=None, checks=None, reads=None, plan_rev=None, goal='goal text'):
+    tdir = job / 'tickets'
+    tdir.mkdir(parents=True, exist_ok=True)
+    lines = [f'# {wp}', 'Milestone: M1']
+    if plan_rev is not None:
+        lines.append(f'Plan rev: {plan_rev}')
+    if goal is not None:
+        lines.append(f'Goal: {goal}')
+    lines += [f'Depends on: {deps}', 'May touch:']
+    lines += [f'- {p}' for p in may]
+    lines.append('Tasks:')
+    lines.append('1. do it')
+    if gate is not None:
+        lines.append(f'Gate: {gate}')
+    if gate_resource is not None:
+        lines.append(f'Gate resource: {gate_resource}')
+    if checks is not None:
+        lines.append('Checks:')
+        lines += [f'- {c}: check text' for c in checks]
+    if reads is not None:
+        lines.append('Reads:')
+        lines += [f'- {r}' for r in reads]
+    (tdir / f'{wp}.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def _wp_section(wp, deps='none', may=('src/a.py',), gate='python gate1.py',
+                checks=('C-01',), reads=None, gate_resource=None, goal='goal text'):
+    lines = [f'### {wp}: title', 'Milestone: M1']
+    if goal:
+        lines.append(f'Goal: {goal}')
+    lines += ['Difficulty: S', f'Depends on: {deps}', 'May touch:']
+    lines += [f'- {p}' for p in may]
+    lines.append('Tasks:')
+    lines.append('1. do it')
+    if gate is not None:
+        lines.append(f'Gate: {gate}')
+    if gate_resource is not None:
+        lines.append(f'Gate resource: {gate_resource}')
+    lines.append('Checks:')
+    lines += [f'{c}: check text' for c in checks]
+    if reads is not None:
+        lines.append('Reads:')
+        lines += [f'- {r}' for r in reads]
+    return lines
+
+
+def _plan_text(specs, rev='r1', frozen='', top_checks=None):
+    lines = [f'Plan rev: {rev}', 'Goal milestone: M1', 'Design anchors: docs/arch.md',
+             f'Frozen: {frozen}' if frozen else 'Frozen: none',
+             'Allowed paths: src/, docs/']
+    if top_checks:
+        lines.append('Checks:')
+        lines += [f'{c}: global check' for c in top_checks]
+    for spec in specs:
+        lines += _wp_section(**spec)
+    return '\n'.join(lines) + '\n'
+
+
+def _write_plan(job, text):
+    job.mkdir(parents=True, exist_ok=True)
+    path = job / 'PLAN.md'
+    path.write_text(text, encoding='utf-8')
+    return path
+
+
+def _rows(job):
+    out = {}
+    for line in (job / 'BOARD.md').read_text(encoding='utf-8').splitlines():
+        if not line.startswith('|'):
+            continue
+        cells = [c.strip() for c in line.strip('|').split('|')]
+        if len(cells) == 10 and cells[0].startswith('WP-'):
+            out[cells[0]] = cells
+    return out
+
+
+def _set_cell(job, wp, idx, value):
+    path = job / 'BOARD.md'
+    lines = []
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.startswith(f'| {wp} |'):
+            cells = [c.strip() for c in line.strip('|').split('|')]
+            cells[idx] = value
+            line = '| ' + ' | '.join(cells) + ' |'
+        lines.append(line)
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def _sections(out):
+    lines = out.splitlines()
+    di = lines.index('DISPATCH NOW:')
+    wi = lines.index('WAIT:')
+    return '\n'.join(lines[di + 1:wi]), '\n'.join(lines[wi + 1:])
+
+
+def _init(job):
+    proc = _run('init', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    return proc
+
+
+def test_init_waves_and_conflicts_both_ways(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py')
+    _ticket(job, 'WP-002', deps='WP-001', may=('src/b.py',), gate='python gate2.py')
+    _ticket(job, 'WP-003', deps='WP-002', may=('src/a.py',), gate='python gate3.py')
+    _init(job)
+    assert (job / 'BOARD.md').read_text(encoding='utf-8').splitlines()[0] == HEADER
+    rows = _rows(job)
+    assert [rows[w][2] for w in ('WP-001', 'WP-002', 'WP-003')] == ['1', '2', '3']
+    assert [rows[w][9] for w in ('WP-001', 'WP-002', 'WP-003')] == ['LINTED', 'LINTED', 'LINTED']
+    assert 'WP-003' in rows['WP-001'][4]
+    assert 'WP-001' in rows['WP-003'][4]
+    assert rows['WP-002'][4] == '-'
+
+
+def test_plan_dependency_wait(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py')
+    _ticket(job, 'WP-002', deps='WP-001', may=('src/b.py',), gate='python gate2.py')
+    _init(job)
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    assert proc.returncode == 0, proc.stderr
+    dispatch, wait = _sections(proc.stdout)
+    assert 'WP-001' in dispatch
+    assert 'waiting dependency WP-001 (TODO)' in wait
+
+
+def test_plan_may_touch_directory_prefix_conflict(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/',), gate='python gate1.py')
+    _ticket(job, 'WP-002', may=('src/a.py',), gate='python gate2.py')
+    _init(job)
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    dispatch, wait = _sections(proc.stdout)
+    assert 'WP-001' in dispatch
+    assert 'lock conflict with WP-001 (may-touch)' in wait
+
+
+def test_plan_gate_resource_conflict(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python -m pytest tests/test_a.py')
+    _ticket(job, 'WP-002', may=('src/b.py',), gate='python -m pytest tests/test_b.py')
+    _init(job)
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    dispatch, wait = _sections(proc.stdout)
+    assert 'WP-001' in dispatch
+    assert 'lock conflict with WP-001 (gate-resource: test-suite)' in wait
+
+
+def test_gate_resource_explicit(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python -m pytest -q',
+            gate_resource='none')
+    _ticket(job, 'WP-002', may=('src/b.py',), gate='python -m pytest -q')
+    _init(job)
+    rows = _rows(job)
+    # Gate resource: none = no declaration, so both derive test-suite
+    assert 'WP-002' in rows['WP-001'][4] and 'WP-001' in rows['WP-002'][4]
+    _ticket(job, 'WP-003', may=('src/c.py',), gate='python gate3.py',
+            gate_resource='shared-db')
+    _ticket(job, 'WP-004', may=('src/d.py',), gate='python gate4.py',
+            gate_resource='shared-db')
+    _init(job)
+    rows = _rows(job)
+    assert 'WP-004' in rows['WP-003'][4] and 'WP-003' in rows['WP-004'][4]
+
+
+def test_plan_verify_holds_locks(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py')
+    _ticket(job, 'WP-002', may=('src/a.py',), gate='python gate2.py')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    assert _run('transition', job, 'WP-001', 'VERIFY').returncode == 0
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    dispatch, wait = _sections(proc.stdout)
+    assert dispatch.strip() == '- none'
+    assert 'lock conflict with WP-001 (may-touch)' in wait
+
+
+def test_plan_same_worktree_cap(tmp_path):
+    job = tmp_path / 'job'
+    for i, wp in enumerate(('WP-001', 'WP-002', 'WP-003'), 1):
+        _ticket(job, wp, may=(f'src/f{i}.py',), gate=f'python gate{i}.py')
+    _init(job)
+    dispatch, wait = _sections(_run('plan', job, '--slots', '3').stdout)
+    assert 'WP-001' in dispatch and 'WP-002' not in dispatch
+    assert dispatch.count('WP-') == 1
+    assert 'no free slot' in wait
+    dispatch, wait = _sections(
+        _run('plan', job, '--slots', '3', '--separate-worktrees').stdout)
+    for wp in ('WP-001', 'WP-002', 'WP-003'):
+        assert wp in dispatch
+    assert wait.strip() == '- none'
+
+
+def test_reconcile_returns_file_moves_running_to_verify(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    (job / 'returns').mkdir()
+    (job / 'returns' / 'WP-001.md').write_text('return\n', encoding='utf-8')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.strip() == 'OK'
+    assert _rows(job)['WP-001'][1] == 'VERIFY'
+
+
+def test_reconcile_verified_line_wins(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    (job / 'returns').mkdir()
+    (job / 'returns' / 'WP-001.md').write_text('return\n', encoding='utf-8')
+    (job / 'STATE.md').write_text('# STATE\nVERIFIED: WP-001 evidence/x\n',
+                                  encoding='utf-8')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _rows(job)['WP-001'][1] == 'DONE'
+
+
+def test_invalid_transitions_rejected_board_unchanged(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    before = (job / 'BOARD.md').read_text(encoding='utf-8')
+    for target in ('DONE', 'READY'):
+        proc = _run('transition', job, 'WP-001', target)
+        assert proc.returncode != 0
+        assert proc.stderr.strip()
+        assert (job / 'BOARD.md').read_text(encoding='utf-8') == before
+    assert _rows(job)['WP-001'][1] == 'TODO'
+
+
+def test_transition_owner_rotation_and_reject_attempt(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING', '--owner', 'lane-a',
+                '--attempt', '1').returncode == 0
+    proc = _run('transition', job, 'WP-001', 'RUNNING', '--owner', 'lane-b')
+    assert proc.returncode == 0, proc.stderr
+    row = _rows(job)['WP-001']
+    assert row[1] == 'RUNNING' and row[5] == 'lane-b' and row[6] == '1'  # attempt kept
+    assert _run('transition', job, 'WP-001', 'VERIFY').returncode == 0
+    assert _run('transition', job, 'WP-001', 'TODO').returncode == 0
+    row = _rows(job)['WP-001']
+    assert row[1] == 'TODO' and row[6] == '2'  # rejected VERIFY auto-increments
+
+
+def test_cycle_flagged_on_init(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', deps='WP-002', may=('src/a.py',), gate='python gate1.py')
+    _ticket(job, 'WP-002', deps='WP-001', may=('src/b.py',), gate='python gate2.py')
+    proc = _run('init', job)
+    assert proc.returncode == 1
+    assert 'FLAG' in proc.stdout and 'cycle' in proc.stdout
+    assert 'WP-001' in proc.stdout and 'WP-002' in proc.stdout
+    rows = _rows(job)
+    assert rows['WP-001'][2] == '-' and rows['WP-002'][2] == '-'
+
+
+def test_missing_dependency_flagged_on_init(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', deps='WP-099')
+    proc = _run('init', job)
+    assert proc.returncode == 1
+    assert 'FLAG WP-001: missing dependency WP-099' in proc.stdout
+    assert _rows(job)['WP-001'][2] == '-'
+
+
+def test_frozen_overlap_flagged_on_init(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('docs/spec.md',))
+    proc = _run('init', job, '--frozen', 'docs/')
+    assert proc.returncode == 1
+    assert 'FLAG WP-001: frozen overlap docs/spec.md' in proc.stdout
+
+
+def test_missing_board_and_unknown_wp_exit_2(tmp_path):
+    job = tmp_path / 'job'
+    assert _run('init', job).returncode == 2
+    assert _run('reconcile', job).returncode == 2
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 2
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-099', 'RUNNING').returncode == 2
+
+
+def test_duplicate_wp_flagged(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    (job / 'tickets' / 'copy.md').write_text(
+        (job / 'tickets' / 'WP-001.md').read_text(encoding='utf-8'), encoding='utf-8')
+    proc = _run('init', job)
+    assert proc.returncode == 1
+    assert 'duplicate WP' in proc.stdout
+    assert list(_rows(job)) == ['WP-001']
+
+
+def test_plan_blocked_attempt_cap_and_verify_capacity(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py')
+    _ticket(job, 'WP-002', may=('src/b.py',), gate='python gate2.py')
+    _ticket(job, 'WP-003', may=('src/c.py',), gate='python gate3.py')
+    _ticket(job, 'WP-004', may=('src/d.py',), gate='python gate4.py')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'BLOCKED').returncode == 0
+    assert _run('transition', job, 'WP-002', 'TODO', '--attempt', '3').returncode == 0
+    assert _run('transition', job, 'WP-004', 'RUNNING').returncode == 0
+    assert _run('transition', job, 'WP-004', 'VERIFY').returncode == 0
+    proc = _run('plan', job, '--slots', '3', '--separate-worktrees',
+                '--verify-slots', '1')
+    dispatch, wait = _sections(proc.stdout)
+    assert dispatch.strip() == '- none'
+    assert 'WP-001: blocked' in wait
+    assert 'attempt cap reached (3/3)' in wait
+    assert 'verify capacity full' in wait
+
+
+def test_reconcile_new_and_missing_ticket(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py')
+    _ticket(job, 'WP-002', may=('src/a.py',), gate='python gate2.py')
+    _init(job)
+    (job / 'tickets' / 'WP-002.md').unlink()
+    _ticket(job, 'WP-003', may=('src/c.py',), gate='python gate3.py')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'FLAG WP-002: missing ticket' in proc.stdout
+    rows = _rows(job)
+    assert rows['WP-002'][2] == '-' and 'WP-001' in rows['WP-002'][4]  # old conflicts kept
+    assert rows['WP-003'][1] == 'TODO' and rows['WP-003'][2] == '1'
+
+
+def test_stale_running_flagged_status_unchanged(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    _set_cell(job, 'WP-001', 7, '2000-01-01T00:00:00Z')
+    proc = _run('reconcile', job, '--stale-minutes', '60')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'FLAG WP-001: stale RUNNING' in proc.stdout
+    assert _rows(job)['WP-001'][1] == 'RUNNING'
+
+
+def _two_wp_specs():
+    return [
+        dict(wp='WP-001', may=('src/a.py',), gate='python gate1.py', checks=('C-01',)),
+        dict(wp='WP-002', may=('src/b.py',), gate='python gate2.py', checks=('C-02',)),
+    ]
+
+
+def test_plan_init_creates_all_rows_missing(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    proc = _run('init', job, '--plan', plan)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (job / 'BOARD.md').read_text(encoding='utf-8').splitlines()[0] == HEADER
+    rows = _rows(job)
+    assert list(rows) == ['WP-001', 'WP-002']
+    assert not (job / 'tickets').exists()
+    for wp in rows:
+        assert rows[wp][1] == 'TODO' and rows[wp][9] == 'MISSING' and rows[wp][6] == '0'
+        assert rows[wp][2] == '1' and rows[wp][3] == '-'  # wave, depends (parallel)
+
+
+def test_plan_init_existing_matching_ticket_linted(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    proc = _run('init', job, '--plan', plan)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    rows = _rows(job)
+    assert rows['WP-001'][9] == 'LINTED' and rows['WP-002'][9] == 'MISSING'
+
+
+def test_plan_first_ticket_dispatches_later_split_pending(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    assert proc.returncode == 0, proc.stderr
+    dispatch, wait = _sections(proc.stdout)
+    assert 'WP-001' in dispatch
+    assert 'split-pending (Ticket MISSING)' in wait and 'WP-002' in wait
+
+
+def test_stale_on_may_touch_drift_not_dispatched(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/other.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _rows(job)['WP-001'][9] == 'STALE'
+    assert 'FLAG WP-001: stale ticket (Ticket STALE)' in proc.stdout
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    dispatch, wait = _sections(proc.stdout)
+    assert 'WP-001' not in dispatch
+    assert 'split-pending (Ticket STALE)' in wait
+
+
+def test_plan_lint_failures_write_no_board(tmp_path):
+    base = [dict(wp='WP-001', may=('src/a.py',), gate='python gate1.py', checks=('C-01',)),
+            dict(wp='WP-002', deps='WP-001', may=('src/b.py',), gate='python gate2.py', checks=('C-02',))]
+    cases = [
+        ('cycle', [dict(base[0], deps='WP-002'), dict(base[1], deps='WP-001')], {}, 'cycle'),
+        ('missing_dep', [dict(base[0], deps='WP-099')], {}, 'missing dependency WP-099'),
+        ('missing_may', [dict(base[0], may=())], {}, 'missing May touch'),
+        ('frozen_overlap', [dict(base[0], may=('docs/spec.md',))], {'frozen': 'docs/'}, 'frozen overlap'),
+        ('missing_gate', [dict(base[0], gate=None)], {}, 'missing Gate'),
+        ('missing_goal', [dict(base[0], goal='')], {}, 'missing Goal'),
+        ('long_goal', [dict(base[0], goal='x' * 241)], {}, 'Goal too long'),
+        ('dup_check', [base[0], dict(base[1], checks=('C-01',))], {}, 'duplicate Check'),
+    ]
+    for name, specs, kwargs, expect in cases:
+        job = tmp_path / name / 'job'
+        plan = _write_plan(job, _plan_text(specs, **kwargs))
+        proc = _run('init', job, '--plan', plan)
+        assert proc.returncode == 1, (name, proc.stdout, proc.stderr)
+        assert 'FLAG' in proc.stdout and expect in proc.stdout, (name, proc.stdout)
+        assert not (job / 'BOARD.md').exists(), name
+
+
+def test_split_pending_flag_only_when_deps_done(tmp_path):
+    job = tmp_path / 'job'
+    specs = [dict(wp='WP-001', may=('src/a.py',), gate='python gate1.py', checks=('C-01',)),
+             dict(wp='WP-002', deps='WP-001', may=('src/b.py',), gate='python gate2.py', checks=('C-02',))]
+    plan = _write_plan(job, _plan_text(specs))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'split-pending' not in proc.stdout
+    assert _rows(job)['WP-002'][9] == 'MISSING'
+    (job / 'STATE.md').write_text('VERIFIED: WP-001 evidence/x\n', encoding='utf-8')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'FLAG WP-002: split-pending: missing ticket (Ticket MISSING)' in proc.stdout
+    assert _rows(job)['WP-001'][1] == 'DONE'
+
+
+def test_close_check_partial_then_done_then_extra(tmp_path):
+    job = tmp_path / 'job'
+    specs = [dict(wp='WP-001', may=('src/a.py',), gate='python gate1.py', checks=('C-01',))]
+    plan = _write_plan(job, _plan_text(specs))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    proc = _run('reconcile', job, '--close-check')
+    assert proc.returncode == 1, proc.stdout
+    (job / 'STATE.md').write_text('VERIFIED: WP-001 evidence/x\n', encoding='utf-8')
+    proc = _run('reconcile', job, '--close-check')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert _rows(job)['WP-001'][1] == 'DONE' and _rows(job)['WP-001'][9] == 'LINTED'
+    _ticket(job, 'WP-099', may=('src/z.py',), gate='python gate9.py')
+    proc = _run('reconcile', job, '--close-check')
+    assert proc.returncode == 1, proc.stdout
+    assert 'FLAG WP-099: extra ticket not in PLAN' in proc.stdout
+
+
+def test_legacy_nine_column_board_padded_on_reconcile(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    path = job / 'BOARD.md'
+    lines = []
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.startswith('| WP-001 |'):
+            cells = [c.strip() for c in line.strip('|').split('|')]
+            line = '| ' + ' | '.join(cells[:9]) + ' |'  # legacy 9-column row
+        elif line.startswith('| WP |'):
+            cells = [c.strip() for c in line.strip('|').split('|')]
+            line = '| ' + ' | '.join(cells[:9]) + ' |'
+        lines.append(line)
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    proc = _run('reconcile', job)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert path.read_text(encoding='utf-8').splitlines()[0] == HEADER
+    assert _rows(job)['WP-001'][9] == 'LINTED'
+
+
+def test_old_ticket_dir_init_ticket_column(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    assert _rows(job)['WP-001'][9] == 'LINTED'
+    job2 = tmp_path / 'job2'
+    _ticket(job2, 'WP-001', gate=None)
+    proc = _run('init', job2)
+    assert proc.returncode == 1 and 'missing Gate' in proc.stdout
+    assert _rows(job2)['WP-001'][9] == 'STALE'
+
+def test_ticket_goal_missing_or_drifted_stale(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1', goal='different goal')
+    proc = _run('reconcile', job)
+    assert _rows(job)['WP-001'][9] == 'STALE'
+    disp = _run('plan', job, '--slots', '1', '--separate-worktrees').stdout
+    assert 'WP-001' not in disp.split('WAIT:')[0]
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1', goal=None)
+    proc = _run('reconcile', job)
+    assert _rows(job)['WP-001'][9] == 'STALE'
+
+def test_amendment_running_and_verify_edited_ticket_flagged_stale(tmp_path):
+    for target_status in ('RUNNING', 'VERIFY'):
+        job = tmp_path / target_status.lower() / 'job'
+        plan = _write_plan(job, _plan_text(_two_wp_specs()))
+        _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+                checks=['C-01'], plan_rev='r1')
+        assert _run('init', job, '--plan', plan).returncode == 0
+        assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+        if target_status == 'VERIFY':
+            assert _run('transition', job, 'WP-001', 'VERIFY').returncode == 0
+        before = _rows(job)['WP-001']
+        _ticket(job, 'WP-001', may=('src/other.py',), gate='python gate1.py',
+                checks=['C-01'], plan_rev='r1')
+        proc = _run('reconcile', job)
+        assert 'FLAG WP-001: stale ticket (Ticket STALE)' in proc.stdout
+        row = _rows(job)['WP-001']
+        assert row[1] == target_status and row[9] == 'STALE'
+        assert row[2] == before[2] and row[3] == before[3] and row[4] == before[4]
+
+
+def test_amendment_done_never_rewritten(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    assert _run('init', job, '--plan', plan).returncode == 0
+    assert _run('transition', job, 'WP-001', 'RUNNING').returncode == 0
+    assert _run('transition', job, 'WP-001', 'VERIFY').returncode == 0
+    assert _run('transition', job, 'WP-001', 'DONE').returncode == 0
+    before = _rows(job)['WP-001']
+    _ticket(job, 'WP-001', deps='WP-002', may=('src/other.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    proc = _run('reconcile', job)
+    assert 'FLAG WP-001: stale ticket on DONE WP (Ticket STALE)' in proc.stdout
+    row = _rows(job)['WP-001']
+    assert row[1] == 'DONE' and row[2] == before[2] and row[3] == before[3] and row[4] == before[4]
+
+
+def test_plan_lint_missing_goal_milestone_or_design_anchors(tmp_path):
+    for drop, expect in (('Goal milestone:', 'missing Goal milestone'),
+                         ('Design anchors:', 'missing Design anchors')):
+        job = tmp_path / expect.replace(' ', '_') / 'job'
+        kept = [l for l in _plan_text(_two_wp_specs()).splitlines() if not l.startswith(drop)]
+        plan = _write_plan(job, '\n'.join(kept) + '\n')
+        proc = _run('init', job, '--plan', plan)
+        assert proc.returncode == 1, (expect, proc.stdout)
+        assert expect in proc.stdout
+        assert not (job / 'BOARD.md').exists()
+
+
+def test_goal_one_char_drift_and_retry_same_goal_linted(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1', goal='goal texu')
+    proc = _run('reconcile', job)
+    assert _rows(job)['WP-001'][9] == 'STALE'
+    disp = _run('plan', job, '--slots', '1', '--separate-worktrees').stdout
+    assert 'WP-001' not in disp.split('WAIT:')[0]
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1', goal='goal text')
+    proc = _run('reconcile', job)
+    assert _rows(job)['WP-001'][9] == 'LINTED'
+
+
+def test_plan_owned_fields_drift_stale(tmp_path):
+    variants = [dict(deps='WP-002'), dict(gate='python other.py'),
+                dict(checks=['C-99']), dict(goal='other goal')]
+    for n, over in enumerate(variants):
+        job = tmp_path / f'v{n}' / 'job'
+        plan = _write_plan(job, _plan_text(_two_wp_specs()))
+        assert _run('init', job, '--plan', plan).returncode == 0
+        kw = dict(may=('src/a.py',), gate='python gate1.py', checks=['C-01'], plan_rev='r1')
+        kw.update(over)
+        _ticket(job, 'WP-001', **kw)
+        _run('reconcile', job)
+        assert _rows(job)['WP-001'][9] == 'STALE', over
+
+
+def test_pi_absent_core_flow_dispatches(tmp_path):
+    job = tmp_path / 'job'
+    plan = _write_plan(job, _plan_text(_two_wp_specs()))
+    assert _run('init', job, '--plan', plan).returncode == 0
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python gate1.py',
+            checks=['C-01'], plan_rev='r1')
+    assert _run('reconcile', job).returncode == 0
+    out = _run('plan', job, '--slots', '1', '--separate-worktrees').stdout
+    assert 'WP-001' in out.split('WAIT:')[0]

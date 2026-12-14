@@ -1,15 +1,22 @@
 ﻿# WP-000: title
+Goal: <copied verbatim from locked PLAN WP Goal; invariant across attempts/retries/rotation; never invent or rewrite it>
+Outcome and Checks below are evidence against this Goal; they never replace it.
 Milestone: M1
+Plan rev: <rev from PLAN>
 Difficulty: S
 Depends on: none
 May touch:
 - path/to/file
 Context: verbatim excerpt from ARCH
+Read:
+- docs/DESIGN.md#Interfaces
+Read only the listed sections. Conflict between this ticket and a listed section: NEEDS-DECISION, stop.
 Tasks:
 1. first task
 Checks:
 - C-01: exact check text from PLAN
 Gate: exact command, must fail on base and pass after
+Gate resource: none
 Return: write returns/WP-000.md (do not commit it) and stop. No merge, no next package.
 Rules:
 Load skills: unlazy (whole) and ponytail at level lite before work.

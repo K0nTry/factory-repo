@@ -23,12 +23,19 @@ Act only from that section.
 - Hard limits are set before work: at most 3 attempts per package (1 + 2
   retries), one correction before any redesign, a timeout per package.
 - One commit per task, only inside the ticket's may-touch list.
+- The ticket is the source of truth; BOARD.md is a computed map. The orchestrator is the sole writer after init; builders never edit BOARD.md.
 
 ## Job files
 
-Every job writes its records under `runs/<job>/`: PLAN, STATE, tickets/,
+Every job writes its records under `runs/<job>/`: PLAN, STATE, BOARD.md, tickets/,
 returns/, evidence/, rejected/. Job files stay local and never enter a target
 project's history.
+
+New projects start with `init-project <target>` then `init-job <target> <job>`
+(existing projects: init-job only; `check-project <target>` validates); who
+reads what is in `docs/reading-map.md`. Boards stream: `board init --plan`
+creates every TODO row at once and tickets dispatch as they lint (see
+`core/flow.md`, Streaming split).
 
 ## Scripts
 
@@ -40,5 +47,6 @@ project's history.
 - `python scripts/return_check.py` with ticket and Return, plus `--repo .`:
   accept or reject the Return.
 - `python scripts/heartbeat.py` with STATE path and minutes: FRESH, STALE, MISSING.
+- `python scripts/board.py` (init/reconcile/plan/transition): the job task board.
 
 This repo's product work: `docs/factory-v1/ROADMAP.md`.
