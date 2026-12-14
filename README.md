@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml)
 
-![Factory: an owner's goal flows through a supervisor, a locked plan and free-model builders, and every package passes a mechanical red-green check before it counts as done](assets/readme-hero.png)
+![Muse at the centre of T3 Code orchestrating Claude, Codex, OpenCode and other AI models in Factory.](assets/readme-hero.jpg)
 
 **Prototype.** Factory is a working prototype for supervised local use, not a production product.
 
