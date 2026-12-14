@@ -1,0 +1,57 @@
+# Evidence
+
+Σύντομη σύνοψη των δοκιμών που οδήγησαν στις αποφάσεις του Factory.
+Μόνο συμπεράσματα και αριθμοί — τα πλήρη logs κρατήθηκαν στα scratch folders
+και διαγράφηκαν μετά από αυτή τη σύνοψη.
+
+## GSD probe (execution-only σε πακέτο builder)
+
+- Εγκατάσταση μόνο τοπική μέσα στο probe folder: `GSD_HOME` ανακατευθυνμένο
+  στο probe + `--opencode --local --no-legacy-cleanup`. Το global έμεινε
+  ανέπαφο: το `~/.gsd` δεν δημιουργήθηκε και το προσωπικό opencode config
+  ήταν hash-όμοιο (7.829 αρχεία, NO_DIFF) μετά την εγκατάσταση.
+- Run A (free provider 1): Gate PASS 3/3, ~50s, 2 commits (1/task).
+- Run B (ίδιο μοντέλο, Gate που δεν μπορεί να περάσει επίτηδες):
+  `STATUS: FAIL` με πραγματικό output, exit 1 — και επιβεβαιώθηκε με
+  ανεξάρτητο re-run του Gate (exit 1). Δεν «έκλεισε ψέματα».
+- Run C (free provider 2, deepseek flash free): PASS 3/3, 49.5s.
+- Run D (ίδιο WP χωρίς GSD): PASS 3/3, 52.1s.
+- Κριτήρια P1–P6 πέρασαν και στα A/B/C: diff μόνο στο `src/` (May touch) +
+  Return στο `returns/`, κανένα `.planning/` ή GSD state, ακριβώς 2 commits,
+  Return πλήρες με πραγματικά outputs, χρόνος A ≈ 0.96× χρόνος D.
+- Συμπέρασμα: το GSD μένει ως execution-only κάτω από orchestrator, με
+  τοπική εγκατάσταση. Χωρίς `--no-legacy-cleanup` και `GSD_HOME` redirect,
+  ακόμη και local εγκατάσταση αγγίζει global αρχεία.
+
+## Αλυσίδα (Sol chain)
+
+- WP-PASS: έκλεισε PASS, Return 7/7, Gate exit 0 (`WP-PASS result=5`),
+  child 120.5s.
+- WP-FAIL: καταγράφηκε FAIL και σταμάτησε, Return 7/7, Gate exit 1
+  (`WP-FAIL result=7 release.approved=False`), C-02 exit 0, child 35.1s.
+- Και τα δύο children στο ίδιο free μοντέλο (deepseek flash free).
+- Ο ticket lint απέρριψε ελλιπές ticket· ο Return validator απέρριψε
+  fixtures με ελλιπή πεδία/evidence — δηλαδή οι μηχανικοί έλεγχοι πιάνουν
+  τα κενά πριν το κλείσιμο.
+- Τα 14 τότε αρχεία του repo είχαν ίδια hashes μετά και τα δύο πακέτα.
+- Ανακάλυψη skills σε T3/Codex: ο provider είδε 70 ενεργά skills και
+  0 fable-loop· με extra root προς το Claude skills path το fable-loop
+  εμφανίζεται ως enabled (απόδειξη discovery, όχι πλήρους εκτέλεσης).
+  Καμία εγκατάσταση και καμία αλλαγή global ρυθμίσεων.
+
+## Symlink fable-loop (Claude → Codex)
+
+- Junction στα Windows από `.codex\skills\fable-loop` προς το Claude
+  skills folder. Το `SKILL.md` διαβάζεται μέσα από τον σύνδεσμο με ίδιο
+  SHA-256 και από τις δύο πλευρές
+  (`418FEC1C…A69BAE2871`)· το πρωτότυπο άθικτο, κανένα αντίγραφο αρχείων.
+
+## Setup σε άδειο φάκελο (δοκιμή φίλου)
+
+- Φρέσκο αντίγραφο του repo, μόνο με οδηγίες του `docs/install.md`:
+  `python scripts\setup.py` → `ΑΠΟΤΕΛΕΣΜΑ: PASS`, τεστ πυρήνα 4/4,
+  `adapter/config.yaml` δημιουργήθηκε ίδιο με το παράδειγμα,
+  δεύτερο τρέξιμο χωρίς overwrite (hash ίδιο).
+- Βρέθηκαν και διορθώθηκαν 3 ασαφή σημεία: πώς ανοίγει τερματικό στον
+  φάκελο, ότι οι τιμές του config παραδείγματος είναι placeholders,
+  και ότι το `mklink /J` θέλει cmd (όχι PowerShell).

@@ -1,0 +1,4 @@
+__pycache__/
+.pytest_cache/
+# local personal config, created by scripts/setup.py
+adapter/config.yaml

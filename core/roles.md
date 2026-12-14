@@ -1,0 +1,17 @@
+# Roles
+
+- Owner: gives the goal, decides at gates and exceptions only.
+- Supervisor: front end and translator. Sets scope, invariants, success criteria,
+  cost and hard limits. Heartbeat checks. Never courier between orchestrator and builders.
+- Designer web chats: research and design, in priority order from adapter config.
+- Architect: one plan-mode call. Produces ARCH and PLAN. Does not verify.
+- Orchestrator: one, with fable-loop. Owns tickets and STATE, assigns directly,
+  verifies mechanically, rotates providers, escalates.
+- Builders: free models, small context per package, unlazy, ponytail lite.
+  GSD Core execution-only inside the package after it passes the probe, else GSD-lite.
+- Judge: different model family, only flagged milestone, ship, X, suspicious done.
+- Closers: strong models for shipping, debugging, and hard work after failures.
+
+Paid brain only where a decision is difficult or a mistake is expensive.
+Splitting a locked plan into tickets is mechanical: free model drafts,
+orchestrator checks with ticket lint.

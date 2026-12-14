@@ -1,0 +1,8 @@
+owner_language: el
+designers: [claude-web, gpt-web, grok-web, deepseek-web]
+architect: {cli: claude-code, model: opus-5.5, effort: xhigh, mode: plan, stance: ponytail-ultra}
+orchestrator: {cli: codex, model: sol-6.2, skill: fable-loop}
+builders: {pool: free, skills: [unlazy, ponytail-lite], gsd: probe-first}
+heartbeat_minutes: 15
+state_max_age_minutes: 30
+package_timeout_minutes: {S: 30, M: 45, H: 90}
