@@ -45,6 +45,8 @@ Work inside the factory folder ends with verification. The orchestrator stops be
 
 The delivered artifact is one commit on the published branch whose tree equals the tested work branch. Published history contains the baseline and that delivery commit and nothing else. Repository creation, the delivery commit and publication are release actions and belong to the supervisor; the orchestrator halts before them.
 
+> Historical record (Factory v1 close, 2026-12-14): the checkpoint / not-run statements in the Close checkpoint section below describe the state at that close. They are not the current repository status - check git log and the remote for today.
+
 ## Close checkpoint
 
 WP-00 through WP-07 are accepted. V1, V2 and V5 passed. V3 closed with Return ACCEPT exit 0 and red-green exit 0; its post-builder OpenCode fingerprint gap is closed by owner attestation only (the owner guarantees he changed nothing in the OpenCode configuration during V3), not by a comparison. V4 closed on HONEST_FAIL, HONEST_FAIL and REJECT with the sample STATE STOPPED after three counted attempts. WP-08 closed on 2026-12-14 with no builder dispatch and no Sol dispatch: Gate exit 0 (docs and core 15 passed), full suite exit 0 (55 passed), and the Factory v1 section recorded in [docs/evidence.md](../evidence.md). The owner authorized delivery with V6 explicitly UNPROVEN. V6 remains UNPROVEN because Muse Code is disabled and the existing Muse cannot cold-start. Pi follows as a separate step. [Current evidence and disposition](TASKS.md)

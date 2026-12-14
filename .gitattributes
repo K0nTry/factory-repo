@@ -1,0 +1,11 @@
+# Windows/core.autocrlf=true made LF index files checkout as CRLF (noisy diffs).
+# Pin text to LF; only types present in this repo are listed.
+# No working-tree-encoding: not proven with local git/iconv+tests; UTF-8 is
+# enforced by readers (tests/test_docs.py utf-8 strict, secret_scan utf-8/replace).
+* text=auto eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+.gitignore text eol=lf
+*.png binary

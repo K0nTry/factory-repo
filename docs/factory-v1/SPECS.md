@@ -32,7 +32,7 @@ Windows only, matching the current installation document. The factory folder is 
 
 ## Verification at close
 
-The package Returns, installer, clean clone, archive refusal, and five CLI failure probes passed. The goal-to-result and repeated-stop criteria still need the V3 and V4 live trials. The supervisor criterion still needs the V6 fresh Muse response. The run log records the observed evidence and TASKS tracks the open proof gate. [Run log](../run-log.md) · [Task dispositions](TASKS.md)
+The package Returns, installer, clean clone, archive refusal, and five CLI failure probes passed. The V3 live trial is DONE: `return_check.py` exited 0 (Return ACCEPT), `gate.py --red-green` exited 0 with base 1 and head 0, and the sample suite exited 0 (one test). Standing gap: no post-builder OpenCode config fingerprint comparison was made; owner attestation only, recorded as such, never a comparison proof. The V4 live trial is DONE as a mechanical STOP: the impossible gate exited 3 (`SystemExit(3)`) in each of 3 counted attempts, the return checker exited 2, 2, and 1 (HONEST_FAIL, HONEST_FAIL, REJECT), red-green exited 1 with base 3 and head 3, sample main was unchanged, and sample STATE was STOPPED after attempt 3. V6 is UNPROVEN by owner decision: Muse Code is disabled, existing Muse unable to cold-start, and no fresh response recorded; this is a standing gap, not a pending trial. [Evidence](../evidence.md) · [Close checkpoint](ROADMAP.md) · [Task dispositions](TASKS.md)
 
 ## Boundaries
 
