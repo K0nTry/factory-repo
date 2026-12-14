@@ -1,5 +1,7 @@
 # Factory v1 task records
 
+> Historical record (Factory v1 close, 2026-12-14): the pending / not-run delivery statements below describe the state at that close. They are not the current repository status - check git log and the remote for today.
+
 Per-package attempts and per-stage dispositions for this job. The phase, the next action and the owner-visible result live in [STATE.md](STATE.md); order and dependencies in [ROADMAP.md](ROADMAP.md).
 
 Dispositions: `awaiting verification` means the work is committed locally and the Return is not yet checked; `rejected` means the attempt failed verification and was reset to the base; `accepted` means the Return, the scope and the gate were verified with raw output; `pending` means not started. Evidence references point at the job's ignored scratch folder; they are relative and are not part of the published tree.

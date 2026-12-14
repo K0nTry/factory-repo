@@ -1,5 +1,7 @@
 # Factory v1 job state
 
+> Historical record (Factory v1 close, 2026-12-14): the READY / checkpoint / pending statements below describe the state at that close. They are not the current repository status - check git log and the remote for today.
+
 Job: Factory v1, product completion of the factory folder
 Updated: 2026-12-14T15:26:31+00:00
 Goal: An owner gives the supervisor a goal and a folder and receives a result an outside reviewer can judge.
