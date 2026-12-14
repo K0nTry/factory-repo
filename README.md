@@ -1,20 +1,24 @@
 # Factory
 
-Muse-agnostic orchestration core for a non-developer owner, a supervisor assistant,
-one orchestrator, and free builders. The core is roles, templates, and mechanical
-checks. Personal models, accounts, and connections live in `adapter/` and never
-in the core.
+Το Factory γυρίζει έναν στόχο σε αποτέλεσμα: ο Muse συντονίζει, δωρεάν builders
+εκτελούν, και μηχανικοί έλεγχοι αποδεικνύουν ότι η δουλειά έγινε σωστά.
 
-## Layout
-- `core/` roles and rules, same for every user
-- `templates/` SPEC, PLAN, ticket, STATE, Return
-- `scripts/` ticket lint, Gate runner, heartbeat check
-- `adapter/` example personal configuration, copy and fill locally
-- `docs/` connection and recovery guides
+## Ξεκίνα
 
-## Recovery
-Clone this repo, copy `adapter/config.example.yaml` to `adapter/config.yaml`,
-fill your own models and connections, reconnect your accounts. No secrets are
-stored in this repo.
-- First time? Follow `docs/install.md` for step-by-step setup in an empty folder.
-- Probe and test evidence: `docs/evidence.md`.
+Διάβασε το `docs/install.md` — βήμα βήμα, για Windows.
+
+## Πώς δίνεις δουλειά
+
+Πες στόχο + φάκελο στο Muse σου.
+
+## Πού κοιτάς
+
+`runs/<δουλειά>/STATE.md`.
+
+## Για reviewers (English)
+
+- `AGENTS.md` — agent entry point and non-negotiables.
+- `core/flow.md` — roles and the job flow.
+- `docs/evidence.md` — evidence model and raw proof.
+
+Full job records and decisions: `docs/factory-v1/ROADMAP.md`.

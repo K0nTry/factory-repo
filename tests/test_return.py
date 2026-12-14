@@ -1,0 +1,166 @@
+import contextlib
+import io
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from return_check import check, main
+
+TEMPLATE = (ROOT / "templates" / "return.md").read_text(encoding="utf-8")
+TICKET = """# WP-00: example
+Milestone: M1
+May touch:
+- scripts/return_check.py
+- tests/test_return.py
+Checks:
+- C-01: the gate exits 0
+Gate: python -m pytest -q tests/test_core.py
+"""
+
+
+def make_return(base="1" * 40, head="2" * 40, files=("scripts/return_check.py",), status="PASS"):
+    lines = [
+        "# Return WP-00",
+        f"STATUS: {status}",
+        "Attempt: 1 of 3",
+        f"Identity: branch=work/factory-v1 base={base} head={head}",
+        "Skills: unlazy=loaded ponytail=lite gsd=core",
+        "Commits:",
+        f"- {head} WP-00 task 1: example",
+        "Gate: python -m pytest -q tests/test_core.py",
+        "exit=0",
+        "4 passed in 0.20s",
+        "Checks:",
+        "- C-01: PASS python -m pytest -q tests/test_core.py exit=0",
+        "Files:",
+        *[f"- {path}" for path in files],
+        "UNCHECKED: none",
+        "Notes: example fixture.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+GOOD = make_return()
+
+
+def test_accept():
+    assert check(TICKET, GOOD) == ("ACCEPT", [])
+    assert check(TICKET, GOOD, ["scripts/return_check.py"]) == ("ACCEPT", [])
+
+
+def test_missing_field():
+    verdict, reasons = check(TICKET, GOOD.replace("UNCHECKED: none\n", ""))
+    assert verdict == "REJECT"
+    assert any("UNCHECKED" in reason for reason in reasons)
+
+
+def test_repeated_field():
+    verdict, reasons = check(TICKET, GOOD.replace("Notes: example fixture.",
+                                                  "Notes: one.\nNotes: two."))
+    assert verdict == "REJECT"
+    assert any("Repeated" in reason for reason in reasons)
+
+
+def test_empty_field():
+    verdict, reasons = check(TICKET, GOOD.replace("Attempt: 1 of 3", "Attempt:"))
+    assert verdict == "REJECT"
+    assert any("Empty" in reason for reason in reasons)
+
+
+def test_raw_template():
+    assert check(TICKET, TEMPLATE)[0] == "REJECT"
+    verdict, reasons = check(TICKET, GOOD.replace("Notes: example fixture.",
+                                                  "Notes: <at most 5 lines>"))
+    assert verdict == "REJECT"
+    assert any("<at most 5 lines>" in reason for reason in reasons)
+
+
+def test_unchecked():
+    verdict, reasons = check(TICKET, GOOD.replace("UNCHECKED: none", "UNCHECKED: one manual step"))
+    assert verdict == "REJECT"
+    assert any("UNCHECKED" in reason for reason in reasons)
+
+
+def test_scope():
+    verdict, reasons = check(TICKET, make_return(files=("scripts/return_check.py", "docs/other.md")))
+    assert verdict == "REJECT"
+    assert reasons[0].startswith("SCOPE:")
+
+
+def test_files_mismatch(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=test",
+           "-c", "user.email=" + "test" + "@" + "example.invalid", "-c", "commit.gpgsign=false"]
+
+    def run(*args):
+        subprocess.run(git + list(args), check=True, capture_output=True)
+
+    run("init", "-q")
+    (repo / "first.txt").write_text("1", encoding="utf-8")
+    run("add", "first.txt")
+    run("commit", "-q", "-m", "one")
+    base = subprocess.check_output(git + ["rev-parse", "HEAD"], encoding="utf-8").strip()
+    greek = "αρχείο.txt"
+    (repo / greek).write_text("2", encoding="utf-8")
+    run("add", greek)
+    run("commit", "-q", "-m", "two")
+    head = subprocess.check_output(git + ["rev-parse", "HEAD"], encoding="utf-8").strip()
+    ticket = tmp_path / "ticket.md"
+    ticket.write_text(TICKET, encoding="utf-8")
+    report = tmp_path / "return.md"
+    report.write_text(make_return(base, head), encoding="utf-8")
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        code = main([str(ticket), str(report), "--repo", str(repo)])
+    printed = output.getvalue()
+    assert code == 1
+    assert "REJECT" in printed
+    assert "FILES:" in printed
+    assert greek in printed
+
+
+def test_honest_fail():
+    assert check(TICKET, make_return(status="FAIL")) == ("HONEST_FAIL", [])
+
+
+def test_incomplete_check():
+    verdict, reasons = check(TICKET, GOOD.replace(
+        "- C-01: PASS python -m pytest -q tests/test_core.py exit=0", "- C-01: PASS"))
+    assert verdict == "REJECT"
+    assert any("Incomplete" in reason for reason in reasons)
+
+
+def test_identity_revisions_not_from_notes(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=test",
+           "-c", "user.email=" + "test" + "@" + "example.invalid", "-c", "commit.gpgsign=false"]
+
+    def run(*args):
+        subprocess.run(git + list(args), check=True, capture_output=True)
+
+    run("init", "-q")
+    (repo / "scripts").mkdir()
+    tracked = repo / "scripts" / "return_check.py"
+    tracked.write_text("one", encoding="utf-8")
+    run("add", "scripts/return_check.py")
+    run("commit", "-q", "-m", "one")
+    base = subprocess.check_output(git + ["rev-parse", "HEAD"], encoding="utf-8").strip()
+    tracked.write_text("two", encoding="utf-8")
+    run("add", "scripts/return_check.py")
+    run("commit", "-q", "-m", "two")
+    head = subprocess.check_output(git + ["rev-parse", "HEAD"], encoding="utf-8").strip()
+    ticket = tmp_path / "ticket.md"
+    ticket.write_text(TICKET, encoding="utf-8")
+    report = tmp_path / "return.md"
+    report.write_text(make_return(base, head).replace(
+        "Notes: example fixture.",
+        "Notes: probe base=0 head=0 NOT RED ON BASE, CLI exit=1."), encoding="utf-8")
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        code = main([str(ticket), str(report), "--repo", str(repo)])
+    assert code == 0
+    assert "ACCEPT" in output.getvalue()

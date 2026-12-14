@@ -4,6 +4,7 @@
 Run from anywhere:  python scripts/setup.py
 No package installs, nothing outside this folder is touched, no secrets.
 """
+import hashlib
 import importlib.util
 import inspect
 import shutil
@@ -27,6 +28,11 @@ REQUIRED = [
     "scripts/heartbeat.py",
     "tests/test_core.py",
     "adapter/config.example.yaml",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "core/flow.md",
+    "templates/review.md",
+    "scripts/return_check.py",
 ]
 
 
@@ -57,8 +63,41 @@ def check_files(problems):
         print(f"Αρχεία πυρήνα: όλα παρόντα ({len(REQUIRED)} ελέγχθηκαν).")
 
 
+def check_git(problems):
+    if shutil.which("git") is None:
+        problems.append("Το git δεν βρέθηκε — εγκατέστησέ το από το git-scm.com, άνοιξε νέο τερματικό και ξανατρέξε το setup.")
+
+
+def check_location(root, problems):
+    if not (root / ".git").exists():
+        problems.append("Ο φάκελος δεν είναι git clone — κατέβασέ το με git clone, όχι zip.")
+    if any("onedrive" in part.lower() for part in Path(root).parts):
+        problems.append("Ο φάκελος είναι μέσα σε OneDrive — μετακίνησέ τον έξω από το OneDrive και ξανατρέξε το setup.")
+
+
+def _sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_skills(home, problems):
+    home = Path(home)
+    loop = home / ".claude" / "skills" / "fable-loop" / "SKILL.md"
+    method = home / ".claude" / "skills" / "fable-method" / "SKILL.md"
+    codex = home / ".codex" / "skills" / "fable-loop" / "SKILL.md"
+    count = len(problems)
+    for name, path in (("fable-loop (Claude)", loop),
+                       ("fable-method (Claude)", method),
+                       ("fable-loop (Codex)", codex)):
+        if not path.is_file():
+            problems.append(f"Λείπει το skill {name} από {path} — δες το βήμα 7 στο docs/install.md και ξανατρέξε το setup.")
+    if loop.is_file() and codex.is_file() and _sha256(loop) != _sha256(codex):
+        problems.append("Το SKILL.md του Codex δεν ταιριάζει με του Claude (SHA-256) — ξαναφτιάξε το junction του βήματος 7 στο docs/install.md και ξανατρέξε το setup.")
+    if len(problems) == count:
+        print("Skills: fable-loop βρέθηκε για Claude και Codex, fable-method βρέθηκε για Claude.")
+
+
 def call_test(fn):
-    """Run one core test, supplying the small pytest-style fixtures it may ask for."""
+    """Run one test, supplying the small pytest-style fixtures it may ask for."""
     params = inspect.signature(fn).parameters
     if "tmp_path" in params:
         with tempfile.TemporaryDirectory() as td:
@@ -67,29 +106,40 @@ def call_test(fn):
         fn()
 
 
-def run_core_tests(problems):
-    test_file = ROOT / "tests" / "test_core.py"
-    if not test_file.exists():
-        problems.append("Λείπουν τα τεστ πυρήνα (tests/test_core.py).")
-        return
-    spec = importlib.util.spec_from_file_location("factory_test_core", test_file)
+def discover_test_files():
+    return sorted((ROOT / "tests").glob("test_*.py"))
+
+
+def run_test_file(test_file, problems):
+    spec = importlib.util.spec_from_file_location(f"factory_{test_file.stem}", test_file)
     module = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(module)
     except Exception:
-        problems.append("Τα τεστ δεν μπόρεσαν να φορτώσουν:\n" + traceback.format_exc(limit=3))
-        return
+        problems.append(f"Τα τεστ {test_file.name} δεν μπόρεσαν να φορτώσουν:\n" + traceback.format_exc(limit=3))
+        return 0, 0
     tests = sorted(n for n in dir(module) if n.startswith("test_") and callable(getattr(module, n)))
     passed = 0
     for name in tests:
         try:
             call_test(getattr(module, name))
             passed += 1
-            print(f"  Τεστ {name}: OK")
+            print(f"  {test_file.name}::{name}: OK")
         except Exception as e:
-            problems.append(f"Το τεστ {name} απέτυχε: {e}")
-            print(f"  Τεστ {name}: ΑΠΕΤΥΧΕ ({e})")
-    print(f"Τεστ πυρήνα: {passed}/{len(tests)} πέρασαν.")
+            problems.append(f"Το τεστ {test_file.name}::{name} απέτυχε: {e}")
+            print(f"  {test_file.name}::{name}: ΑΠΕΤΥΧΕ ({e})")
+    print(f"{test_file.name}: {passed}/{len(tests)} πέρασαν.")
+    return passed, len(tests)
+
+
+def run_tests(problems):
+    files = discover_test_files()
+    passed = total = 0
+    for test_file in files:
+        file_passed, file_total = run_test_file(test_file, problems)
+        passed += file_passed
+        total += file_total
+    print(f"Τεστ: {passed}/{total} πέρασαν σε {len(files)} αρχεία.")
 
 
 def main():
@@ -98,11 +148,18 @@ def main():
     except Exception:
         pass
     print("=== Factory setup ===")
+    print(f"Φάκελος Factory: {ROOT}")
     problems = []
     check_python(problems)
     prepare_config(problems)
     check_files(problems)
-    run_core_tests(problems)
+    check_git(problems)
+    check_location(ROOT, problems)
+    if "--core" in sys.argv[1:]:
+        print("Skills: παραλείφθηκαν (--core).")
+    else:
+        check_skills(Path.home(), problems)
+    run_tests(problems)
     print()
     if problems:
         print("ΑΠΟΤΕΛΕΣΜΑ: ΔΕΝ ΕΙΝΑΙ ΕΤΟΙΜΟ — δες παρακάτω:")

@@ -1,9 +1,16 @@
-# Return WP-000
-STATUS: PASS
-Identity: branch, base commit, head commit
-Commits: hash per task
-Gate: command, exit code, last 40 lines of output, time
-Checks: per check command, exit code, output, PASS/FAIL
-Files: git diff --name-only base..head, verbatim
+# Return WP-xx
+STATUS: PASS|FAIL
+Attempt: <n> of 3
+Identity: branch=<branch> base=<sha> head=<sha>
+Skills: unlazy=<loaded|missing> ponytail=<lite|missing> gsd=<core|lite>
+Commits:
+- <sha> <message>
+Gate: <command>
+exit=<n>
+<last 40 lines of output>
+Checks:
+- C-xx: PASS|FAIL <command> exit=<n>
+Files:
+- <path>
 UNCHECKED: none
-Notes: at most 5 lines
+Notes: <at most 5 lines>

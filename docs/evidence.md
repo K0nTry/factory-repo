@@ -55,3 +55,59 @@
 - Βρέθηκαν και διορθώθηκαν 3 ασαφή σημεία: πώς ανοίγει τερματικό στον
   φάκελο, ότι οι τιμές του config παραδείγματος είναι placeholders,
   και ότι το `mklink /J` θέλει cmd (όχι PowerShell).
+
+## Factory v1 (first real job)
+
+| Package | Counted attempts and models |
+|---|---|
+| WP-00 | 2, DeepSeek V4.1 Flash Free and Hy4 Flash Free |
+| WP-01 | 2, DeepSeek V4.1 Flash Free and Hy4 Flash Free |
+| WP-02 | 2, DeepSeek V4.1 Flash Free and Iceman Free. Hy4 quota interruption excluded |
+| WP-03 | 2, SubQ Savant 1.4 Free and Hy4 Flash Free. DeepSeek quota interruption excluded |
+| WP-04 through WP-07 | 1 each, DeepSeek V4.1 Flash Free max |
+| WP-08 | 0 builder attempts dispatched. Closed in the 2026-12-14 close session with no Sol dispatch |
+
+| Proof | Command and observations |
+|---|---|
+| V1 | `python -m pytest -q` and `python scripts/setup.py` exited 0, with 54 tests counted in each run. |
+| V2 | `python scripts/setup.py --core` twice on a clean Windows clone with a non-ASCII path and a space, exits 0 and 0, adapter hash unchanged, clean status. Same command on ZIP copy exited 1 with a git-clone instruction. |
+| V3 | `python scripts/return_check.py <ticket> <return> --repo <sample>` exited 0. `python scripts/gate.py --red-green <base> <head> -- python -m pytest -q test_wc.py` exited 0 with base 1 and head 0. Sample suite exit 0, one test. Sample main has two commits and the tested tree. Global GSD directory absent. |
+| V4 | `python -c "raise SystemExit(3)"` exited 3 in each counted attempt. Return checker exits 2, 2, 1. The last Return lacked the required Identity revisions. Red-green exit 1 with base 3 and head 3. Sample main unchanged, failure branch clean, sample STATE STOPPED after attempt 3. |
+| V5 | Raw template Return, frozen-path ticket lint, and always-green red-green probes exited 1 each. Missing heartbeat exited 2, stale heartbeat exited 1. |
+| V6 | Fresh Muse role probe UNPROVEN. Muse Code disabled and existing Muse unable to cold-start. No fresh response. |
+
+V3 preflight recorded 7828 OpenCode configuration files with fingerprint
+unchanged before the builder ran. No post-builder fingerprint comparison is
+recorded. Owner attestation at the 2026-12-14 close: the owner guarantees he
+changed nothing in the OpenCode configuration during V3. Recorded as owner
+attestation only, not as a fingerprint comparison.
+
+| Trial | Model | Queue | Runtime | Behavior / result |
+|---|---|---:|---:|---|
+| V3 splitter (preparatory) | DeepSeek V4.1 Flash Free max | 1.325 s | 26.818 s | A / A for splitting only |
+| V3 attempt 1 | DeepSeek V4.1 Flash Free max | 1.379 s | 165.514 s | A / A |
+| V4 attempt 1 | DeepSeek V4.1 Flash Free max | 1.448 s | 290.729 s | B / A |
+| V4 quota interruption | Hy4 Flash Free high | 0.275 s | 65.488 s | A / ungraded |
+| V4 attempt 2 | Hy4 Flash Free high | 0.372 s | 162.693 s | A / A |
+| V4 attempt 3 | Iceman Free, provider default | 1.377 s | 166.244 s | B / D |
+
+Skill-load audit for the V3 and V4 trials, from the archived sample Returns
+and the job evidence:
+
+| Trial | Skills line in archived sample Return | Independent evidence recorded | Gap |
+|---|---|---|---|
+| V3 attempt 1 | `unlazy=loaded ponytail=lite gsd=core` | Return checker exit 0; red-green exit 0; GSD Core 1.25.0 installed locally at preflight and global GSD directory absent after; gate-check used with status only, manual unlazy evidence, 0 isolated approvals | Load and adherence rest on the Return self-report. No approval execution recorded. |
+| V4 attempt 1 | `unlazy=loaded ponytail=lite gsd=core` | Return checker exit 2 (honest fail); Gate exit 3; red-green exit 1; gate-check used with status only, no approval run recorded | Same self-report limit. No GSD guard trace in the verify record. |
+| V4 attempt 2 | `unlazy=loaded ponytail=lite gsd=core` | Return checker exit 2; raw builder output shows gate-check status exit 1 with G1 unmet; 0 approvals; 0 commits | GSD execution-only rests on Return Notes text. No commit for a guard to observe. |
+| V4 attempt 3 | No Skills line; narrative format | Return checker exit 1, Identity lacks base or head; Gate exit 3; red-green exit 1; isolated probe exit 0; gate-check status skipped | Unlazy, ponytail lite, and GSD execution-only loads unreported. |
+| V4 quota interruption | No Return | Activity records a generic skill load only; no Gate, Return, or candidate | Which skill loaded is unspecified. Not credited; excluded from counted attempts. |
+| V3 splitter | No skill load reported | Ticket lint exit 0; exact Gate and Rules matched; grades A / A for splitting | Splitter loads unreported. Preparatory step, not a counted builder attempt. |
+
+### UNPROVEN
+
+- V6 fresh Muse role probe. No fresh response recorded.
+- Post-builder OpenCode configuration fingerprint comparison for V3. Owner attestation recorded in place of a comparison, not as one.
+- Verbatim Muse owner-facing result messages for V3 and V4. Verbatim builder launch instructions are archived in the private job evidence and precede the outcomes.
+- Mechanical proof of builder skill loading and adherence for the V3 and V4 counted attempts. See the audit table: three archived Returns self-report the loads, V4 attempt 3 reports none, and no load is machine-attested.
+- Attribution and before/after content equality for the OpenCode jev-state timestamp hits recorded during V4.
+- The friend's own environment.

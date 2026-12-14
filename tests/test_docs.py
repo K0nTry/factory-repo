@@ -1,0 +1,145 @@
+"""Docs tests: entry-point paths, role flow headings, roles and rules text."""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOP = ('AGENTS.md', 'CLAUDE.md', 'README.md', 'core/', 'docs/',
+       'scripts/', 'templates/', 'tests/', 'adapter/')
+
+
+def _ignored(path, patterns):
+    for pattern in patterns:
+        pattern = pattern.rstrip('/')
+        if path == pattern or path.startswith(pattern + '/'):
+            return True
+    return False
+
+
+def test_agent_paths_exist():
+    patterns = [
+        line.strip()
+        for line in (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
+        if line.strip() and not line.strip().startswith('#')
+    ]
+    files = [ROOT / 'AGENTS.md'] + sorted((ROOT / 'core').glob('*.md'))
+    missing = []
+    for file in files:
+        for token in re.findall(r'`([^`\n]+)`', file.read_text(encoding='utf-8')):
+            path = token.replace('\\', '/')
+            if '<' in path or not path.startswith(TOP) or _ignored(path, patterns):
+                continue
+            if not (ROOT / path.rstrip('/')).exists():
+                missing.append(f'{file.name}: {path}')
+    assert not missing, 'missing backticked paths: ' + ', '.join(missing)
+
+
+def test_flow_headings():
+    text = (ROOT / 'core' / 'flow.md').read_text(encoding='utf-8')
+    assert len(text.splitlines()) <= 150
+    headings = [line[3:].strip() for line in text.splitlines() if line.startswith('## ')]
+    assert headings == [
+        'Owner', 'Supervisor (Muse)', 'Architect', 'Orchestrator', 'Ticket split',
+        'Builder', 'Verify', 'Retry and stop', 'Delivery', 'External judgment', 'Cost',
+    ]
+
+
+def test_roles_judge_external():
+    text = (ROOT / 'core' / 'roles.md').read_text(encoding='utf-8')
+    assert 'different model family from the builder' in text
+    assert 'Final product judgment is external (designer web chats), never the factory.' in text
+
+
+def test_rules_hard_limits():
+    text = (ROOT / 'core' / 'rules.md').read_text(encoding='utf-8').lower()
+    for phrase in ('3 attempts', 'partial return', 'scope drift',
+                   'one correction', 'single delivery commit'):
+        assert phrase in text, phrase
+
+
+def test_claude_md_imports_agents():
+    text = (ROOT / 'CLAUDE.md').read_text(encoding='utf-8')
+    assert text.strip() == '@AGENTS.md'
+    assert len(text.splitlines()) == 1
+
+
+HUMAN_DOCS = ('README.md', 'docs/install.md')
+CONNECT_SCAN = ('README.md', 'AGENTS.md', 'CLAUDE.md', '.gitignore',
+                'adapter/config.example.yaml')
+
+
+def test_human_paths_exist():
+    patterns = [
+        line.strip()
+        for line in (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
+        if line.strip() and not line.strip().startswith('#')
+    ]
+    missing = []
+    checked = 0
+    for name in HUMAN_DOCS:
+        text = (ROOT / name).read_text(encoding='utf-8')
+        for token in re.findall(r'`([^`\n]+)`', text):
+            path = token.replace('\\', '/').rstrip('/')
+            if '<' in path or not path.startswith(TOP) or _ignored(path, patterns):
+                continue
+            checked += 1
+            if not (ROOT / path).exists():
+                missing.append(f'{name}: {path}')
+    assert checked >= 3, 'no human doc paths were checked'
+    assert not missing, 'missing backticked paths: ' + ', '.join(missing)
+
+
+def test_connect_md_removed():
+    assert not (ROOT / 'docs' / 'connect.md').exists()
+    files = [ROOT / name for name in CONNECT_SCAN]
+    for folder, pattern in (('core', '*.md'), ('docs', '*.md'),
+                            ('docs/factory-v1', '*.md'), ('templates', '*.md'),
+                            ('scripts', '*.py')):
+        files.extend(sorted((ROOT / folder).glob(pattern)))
+    # tests/ is excluded because this test names the deleted file.
+    hits = [
+        str(file.relative_to(ROOT))
+        for file in files
+        if file.is_file() and 'connect.md' in file.read_text(encoding='utf-8')
+    ]
+    assert not hits, 'docs/connect.md still referenced: ' + ', '.join(hits)
+
+
+def test_config_keys():
+    text = (ROOT / 'adapter' / 'config.example.yaml').read_text(encoding='utf-8')
+    keys = ('owner_language', 'designers', 'judges', 'architect', 'orchestrator',
+            'supervisor', 'builders', 'max_attempts', 'paid_only_for',
+            'heartbeat_minutes', 'state_max_age_minutes', 'package_timeout_minutes')
+    for key in keys:
+        assert re.search(rf'^{key}:', text, re.M), key
+    assert 'app: muse' in text
+    assert 'speaks_on: [exception, decision, paid-call, result]' in text
+    assert 'favorites: [free-model-1, free-model-2, free-model-3]' in text
+    assert 'paid_only_for: [plan, orchestrator, supervisor, decision, closer-after-stop]' in text
+    assert 'judges: designers' in text
+    assert 'max_attempts: 3' in text
+
+
+def test_install_git_clone():
+    text = (ROOT / 'docs' / 'install.md').read_text(encoding='utf-8').lower()
+    assert 'git clone' in text
+    assert 'zip' in text
+    assert 'αρνείται' in text
+    assert 'κατέβασέ το ως zip' not in text
+
+
+def test_gitignore_runs():
+    entries = [
+        line.strip().rstrip('/')
+        for line in (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
+        if line.strip() and not line.strip().startswith('#')
+    ]
+    assert 'runs' in entries
+
+
+def test_evidence_v1_section():
+    text = (ROOT / 'docs' / 'evidence.md').read_text(encoding='utf-8')
+    assert '## Factory v1 (first real job)' in text
+    section = text.split('## Factory v1 (first real job)', 1)[1]
+    assert 'UNPROVEN' in section
+    assert ':\\Users\\' not in section
+    assert not re.search(r'[\w.+-]+@[\w-]+\.[\w.]+', section)
