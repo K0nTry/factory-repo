@@ -1,5 +1,5 @@
 """Work-package board: init/reconcile/plan/transition over <jobdir>/BOARD.md."""
-import argparse, re, sys
+import argparse, hashlib, re, sys
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
@@ -486,12 +486,167 @@ def parse_time(s):
     return None
 
 
+GOAL_LABELS = ('Goal', 'Done means', 'Not-count example')
+
+
+def _goal_lines_and_error(jobdir):
+    plan_path = Path(jobdir) / 'PLAN.md'
+    if not plan_path.is_file():
+        return None, 'PLAN.md missing'
+    text = plan_path.read_text(encoding='utf-8', errors='replace')
+    lines = text.splitlines()
+    head_idx = next((i for i, raw in enumerate(lines)
+                     if re.match(r'^#{1,4}\s*(WP-\d+)\b', raw.strip())), None)
+    top = lines[:head_idx] if head_idx is not None else lines
+    found = {}
+    for raw in top:
+        stripped = raw.strip()
+        for label in GOAL_LABELS:
+            if label not in found and stripped.startswith(f'{label}:'):
+                found[label] = raw
+    for label in GOAL_LABELS:
+        raw = found.get(label)
+        value = raw.strip()[len(label) + 1:].strip() if raw is not None else ''
+        if raw is None or not value or value == '-' or value.lower() == 'none' \
+                or value.startswith('<'):
+            return None, f'missing or invalid {label} field in PLAN.md'
+    return [found[label] for label in GOAL_LABELS], None
+
+
+def _goal_precheck_error(jobdir):
+    req = Path(jobdir) / 'GOAL-REQUEST.md'
+    if not req.is_file():
+        return 'GOAL-REQUEST.md missing'
+    if not req.read_bytes().strip():
+        return 'GOAL-REQUEST.md empty'
+    _lines, err = _goal_lines_and_error(jobdir)
+    return err
+
+
+def compute_goal_hash(jobdir):
+    job = Path(jobdir)
+    lines, err = _goal_lines_and_error(job)
+    if err:
+        raise ValueError(err)
+    payload = (job / 'GOAL-REQUEST.md').read_bytes() + b'\n' \
+        + '\n'.join(lines).encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
+
+
+def goal_gate_error(jobdir):
+    err = _goal_precheck_error(jobdir)
+    if err:
+        return err
+    job = Path(jobdir)
+    state = job / 'STATE.md'
+    if not state.is_file():
+        return 'STATE.md lacks Goal confirmed hash'
+    values = {}
+    for line in state.read_text(encoding='utf-8', errors='replace').splitlines():
+        stripped = line.strip()
+        for key in ('Goal confirmed hash', 'Goal confirmed at'):
+            if key not in values and stripped.startswith(f'{key}:'):
+                values[key] = stripped[len(key) + 1:].strip()
+    if not values.get('Goal confirmed hash'):
+        return 'STATE.md lacks Goal confirmed hash'
+    if not values.get('Goal confirmed at'):
+        return 'STATE.md lacks Goal confirmed at'
+    if values['Goal confirmed hash'] != compute_goal_hash(job):
+        return ('goal hash mismatch (drift): Goal confirmed hash does not match '
+                'GOAL-REQUEST.md and PLAN.md goal lines')
+    return None
+
+
+def _refuse_goal(jobdir):
+    err = goal_gate_error(jobdir)
+    if err:
+        print(f'GOAL GATE: {err}', file=sys.stderr)
+    return err
+
+
+def _supervision_lost_line(job, rows):
+    # Lost only when RUNNING work outlives the 30m STATE heartbeat: a stale STATE cannot be trusted to be supervising.
+    if not any(r['status'] == 'RUNNING' for r in rows):
+        return None
+    state = Path(job) / 'STATE.md'
+    if not state.is_file():
+        return 'SUPERVISION LOST: RUNNING work with heartbeat older than 30m (STATE missing)'
+    stamp = ''
+    for line in state.read_text(encoding='utf-8', errors='replace').splitlines():
+        stripped = line.strip()
+        if stripped.startswith('Updated:'):
+            stamp = stripped[len('Updated:'):].strip()
+            break
+    dt = parse_time(stamp) if stamp else None
+    if dt is None:
+        dt = datetime.fromtimestamp(state.stat().st_mtime, tz=timezone.utc)
+        stamp = dt.strftime('%Y-%m-%dT%H:%M:%SZ')
+    if (datetime.now(timezone.utc) - dt).total_seconds() > 30 * 60:
+        return (f'SUPERVISION LOST: RUNNING work with heartbeat older than 30m '
+                f'(STATE {stamp})')
+    return None
+
+
+def cmd_confirm_goal(args):
+    job = Path(args.jobdir)
+    err = _goal_precheck_error(job)
+    if err:
+        print(f'GOAL GATE: {err}', file=sys.stderr)
+        return 2
+    digest = compute_goal_hash(job)
+    hash_line = f'Goal confirmed hash: {digest}'
+    at_line = f'Goal confirmed at: {now_iso()}'
+    state = job / 'STATE.md'
+    if state.is_file():
+        out, seen_hash, seen_at = [], False, False
+        for line in state.read_text(encoding='utf-8', errors='replace').splitlines():
+            stripped = line.strip()
+            if stripped.startswith('Goal confirmed hash:'):
+                if not seen_hash:
+                    out.append(hash_line)
+                    seen_hash = True
+                continue
+            if stripped.startswith('Goal confirmed at:'):
+                if not seen_at:
+                    out.append(at_line)
+                    seen_at = True
+                continue
+            out.append(line)
+        if not seen_hash:
+            out.append(hash_line)
+        if not seen_at:
+            out.append(at_line)
+        state.write_text('\n'.join(out) + '\n', encoding='utf-8')
+    else:
+        state.write_text(f'# STATE\n{hash_line}\n{at_line}\n', encoding='utf-8')
+    print(f'GOAL CONFIRMED {digest[:12]}')
+    return 0
+
+
+def cmd_status(args):
+    job = Path(args.jobdir)
+    board_path = job / 'BOARD.md'
+    if not board_path.is_file():
+        print(f'error: board missing: {board_path}', file=sys.stderr)
+        return 2
+    rows = parse_board(board_path)
+    for r in rows:
+        print(format_row(r))
+    lost = _supervision_lost_line(job, rows)
+    if lost:
+        print(lost)
+        return 3
+    return 0
+
+
 def cmd_init(args):
     job = Path(args.jobdir)
     if getattr(args, 'plan', None):
         plan_path = Path(args.plan)
         if not plan_path.is_file():
             print(f'error: plan missing: {plan_path}', file=sys.stderr)
+            return 2
+        if _refuse_goal(job):
             return 2
         plan = parse_plan(plan_path)
         flags = plan_lint(plan, parse_frozen(args.frozen))
@@ -554,6 +709,7 @@ def cmd_reconcile(args):
         print(f'error: board missing: {board_path}', file=sys.stderr)
         return 2
     rows = parse_board(board_path)
+    lost_line = _supervision_lost_line(job, rows)
     tickets, flags = parse_tickets(job)
     plan = load_plan(job)
     cli_frozen = parse_frozen(args.frozen)
@@ -589,6 +745,10 @@ def cmd_reconcile(args):
             r['status'] = 'VERIFY'
         if wp in verified:
             r['status'] = 'DONE'
+        if lost_line and r['status'] == 'RUNNING':
+            # the lost dispatch counts as an attempt; freeing the row releases its locks
+            r.update(status='TODO', owner='-', note='supervision lost',
+                     attempt=r['attempt'] + 1, updated=now)
         after = (r['status'], r['wave'], tuple(r['depends']), tuple(r['conflicts']))
         if after != before:
             r['updated'] = now
@@ -640,7 +800,11 @@ def cmd_reconcile(args):
             cannot_close = True
             for r in not_done:
                 flags.append(f"FLAG {r['wp']}: not DONE ({r['status']})")
+    if lost_line:
+        flags.append(lost_line)
     print('\n'.join(flags) if flags else 'OK')
+    if lost_line:
+        return 3
     return 1 if cannot_close else 0
 
 
@@ -656,6 +820,8 @@ def cmd_plan(args):
     board_path = job / 'BOARD.md'
     if not board_path.is_file():
         print(f'error: board missing: {board_path}', file=sys.stderr)
+        return 2
+    if _refuse_goal(job):
         return 2
     rows = parse_board(board_path)
     by_wp = {r['wp']: r for r in rows}
@@ -785,6 +951,8 @@ def cmd_transition(args):
         print(f'error: invalid transition {current}->{target} for {args.wp}',
               file=sys.stderr)
         return 1
+    if target == 'RUNNING' and _refuse_goal(job):
+        return 2
     if args.attempt is not None:
         row['attempt'] = args.attempt
     elif current == 'VERIFY' and target in ('TODO', 'BLOCKED'):
@@ -821,6 +989,10 @@ def main(argv=None):
     p.add_argument('--slots', type=int, required=True)
     p.add_argument('--verify-slots', type=int, default=None)
     p.add_argument('--separate-worktrees', action='store_true')
+    p = sub.add_parser('confirm-goal')
+    p.add_argument('jobdir')
+    p = sub.add_parser('status')
+    p.add_argument('jobdir')
     p = sub.add_parser('transition')
     p.add_argument('jobdir')
     p.add_argument('wp')
@@ -839,6 +1011,10 @@ def main(argv=None):
         return cmd_reconcile(args)
     if args.command == 'plan':
         return cmd_plan(args)
+    if args.command == 'confirm-goal':
+        return cmd_confirm_goal(args)
+    if args.command == 'status':
+        return cmd_status(args)
     return cmd_transition(args)
 
 

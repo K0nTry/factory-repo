@@ -1,0 +1,1 @@
+Please build the M1 core reminders for the sample reminder CLI: a rider should be able to add, list, and complete reminders, see which are due today reported at startup, and trust that the reminder and CLI test gates pass; merely creating the source files or merging code without those gates passing would not count as done.

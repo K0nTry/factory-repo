@@ -76,11 +76,7 @@
 | V5 | Raw template Return, frozen-path ticket lint, and always-green red-green probes exited 1 each. Missing heartbeat exited 2, stale heartbeat exited 1. |
 | V6 | Fresh Muse role probe UNPROVEN. Muse Code disabled and existing Muse unable to cold-start. No fresh response. |
 
-V3 preflight recorded 7828 OpenCode configuration files with fingerprint
-unchanged before the builder ran. No post-builder fingerprint comparison is
-recorded. Owner attestation at the 2026-12-14 close: the owner guarantees he
-changed nothing in the OpenCode configuration during V3. Recorded as owner
-attestation only, not as a fingerprint comparison.
+Internal measurement gap (V3): no post-builder OpenCode config fingerprint comparison; owner attestation recorded instead.
 
 | Trial | Model | Queue | Runtime | Behavior / result |
 |---|---|---:|---:|---|
@@ -106,7 +102,7 @@ and the job evidence:
 ### UNPROVEN
 
 - V6 fresh Muse role probe. No fresh response recorded.
-- Post-builder OpenCode configuration fingerprint comparison for V3. Owner attestation recorded in place of a comparison, not as one.
+- Internal measurement gap (V3): no post-builder OpenCode config fingerprint comparison; owner attestation recorded instead.
 - Verbatim Muse owner-facing result messages for V3 and V4. Verbatim builder launch instructions are archived in the private job evidence and precede the outcomes.
 - Mechanical proof of builder skill loading and adherence for the V3 and V4 counted attempts. See the audit table: three archived Returns self-report the loads, V4 attempt 3 reports none, and no load is machine-attested.
 - Attribution and before/after content equality for the OpenCode jev-state timestamp hits recorded during V4.
