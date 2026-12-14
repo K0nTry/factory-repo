@@ -25,6 +25,9 @@ PLAN, a ticket with non-empty May touch + Gate counts as LINTED.
 Wave = 1 + max dependency wave. Conflicts are computed (May-touch overlap
 with directory/prefix awareness + shared Gate resource).
 RUNNING and VERIFY rows hold locks (May-touch paths + Gate resource).
+Pytest/unittest gates with no explicit `Gate resource:` all derive `test-suite`
+and serialize; parallel WPs need distinct resource names set in PLAN and copied
+to tickets.
 READY: Status TODO, all dependencies DONE, Ticket LINTED (computed fresh,
 not the stored cell), Attempt < 3, no lock collision, a free slot, and
 verify capacity. WAIT reasons include `split-pending (Ticket MISSING/STALE)`,

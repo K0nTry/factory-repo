@@ -91,6 +91,9 @@ Splitting streams; the board is complete before the tickets are.
 - When a ticket file lands and lints (Ticket LINTED), its WP is READY and
   can dispatch while later WPs are still split-pending: dispatch only TODO +
   deps DONE + Ticket LINTED + no lock collision + free slot/verify capacity.
+- Parallel WPs need distinct `Gate resource:` names in the PLAN, copied
+  verbatim into tickets; no explicit resource + pytest/unittest gate derives
+  shared `test-suite`, so they serialize by design.
 - Goal is the assignment identity: the locked PLAN Goal verbatim in every
   ticket for the WP, identical across retries and provider/model rotation
   (only state/attempt/correction note changes). Missing Goal fails PLAN
@@ -127,7 +130,8 @@ skills, then do the ticket as written. Builders receive their ticket incl. its r
 - Run every check yourself and paste the real command, exit code and output.
   Anything not run goes under UNCHECKED.
 - Report in the Return format: status, attempt, identity, skills, commits, gate,
-  checks, files, unchecked, notes. Then stop.
+  checks, files, unchecked, notes — exactly one Notes field, last and never
+  repeated; continuation lines never start with `Notes:`. Then stop.
 Done when the Return is written from real output and the work is committed.
 
 ## Verify

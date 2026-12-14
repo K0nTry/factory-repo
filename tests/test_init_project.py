@@ -123,6 +123,26 @@ def test_check_project_rejects_goal_and_design_placeholders(tmp_path):
     assert _run('check-project', target).returncode == 0
 
 
+def test_check_project_allows_lowercase_prose_tokens(tmp_path):
+    target = tmp_path / 'proj'
+    shutil.copytree(SAMPLE / 'docs', target / 'docs')
+    design = target / 'docs' / 'DESIGN.md'
+    design.write_text(
+        design.read_text(encoding='utf-8')
+        + '\nAttempt <n> of 3 in runs/<job>/\n', encoding='utf-8')
+    proc = _run('check-project', target)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.strip() == 'OK'
+
+
+def test_check_project_fails_on_fresh_init_project(tmp_path):
+    target = tmp_path / 'proj'
+    assert _run('init-project', target).returncode == 0
+    proc = _run('check-project', target)
+    assert proc.returncode == 1
+    assert 'placeholder' in proc.stdout
+
+
 def test_check_project_fails_bad_ticket_read_ref(tmp_path):
     target = tmp_path / 'proj'
     shutil.copytree(SAMPLE / 'docs', target / 'docs')

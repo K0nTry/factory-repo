@@ -96,6 +96,8 @@ Every package in the locked PLAN has a **Goal** — the enduring state the packa
 
 Splitting streams: as soon as a ticket lands and passes lint, its package can dispatch while later tickets are still being written. A package dispatches only when it is TODO, its dependencies are DONE, its ticket is LINTED, it has no lock collision and a slot is free. Running and verifying tickets are never silently changed; DONE is never rewritten. Partial plan coverage blocks job close (`board.py reconcile <job> --close-check`), never dispatch.
 
+Parallel packages need distinct `Gate resource:` names in the PLAN (copied verbatim into each ticket): pytest/unittest gates with no explicit resource all derive the shared `test-suite` resource and serialize, however different their test files are.
+
 ### Verification
 
 For every Return the orchestrator runs, in order: the Return checker (`scripts/return_check.py`, must ACCEPT), an identity check against STATE, the red-green Gate proof (`gate.py --red-green BASE HEAD -- GATE`, must print `RED-GREEN: OK`), and the whole test suite. Any failure rejects the package; rejected diffs are kept under the job's `rejected/` folder.

@@ -7,7 +7,8 @@ PROJECT_DOCS = ('GOAL.md', 'ROADMAP.md', 'DESIGN.md', 'DECISIONS.md', 'STATE.md'
 HEADER = '| WP | Status | Wave | Depends on | Conflicts with | Owner | Attempt | Updated | Note | Ticket |'
 SEPARATOR = '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
 BOARD_TEXT = '# BOARD\n\n' + HEADER + '\n' + SEPARATOR + '\n'
-TOKEN_RE = re.compile(r'<[^<>\n]+>')
+# Template tokens are uppercase (<PROJECT_NAME>); lowercase <n>/<job> is prose.
+TOKEN_RE = re.compile(r'<[A-Z][A-Z0-9_-]*>')
 WORD_RE = re.compile(r'\bPLACEHOLDER\b')
 HEADING_RE = re.compile(r'^#{1,2}\s+(.+?)\s*$')
 

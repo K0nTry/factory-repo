@@ -13,4 +13,4 @@ Checks:
 Files:
 - <path>
 UNCHECKED: none
-Notes: <at most 5 lines>
+Notes: <exactly one field, written once (never repeat this label); at most 5 lines>

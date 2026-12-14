@@ -24,6 +24,7 @@ Tasks:
 1. <task>
 2. <optional further task, at most 5>
 Gate: <exact command that fails before the work and passes after>
+Gate resource: <distinct name per WP meant to run in parallel, e.g. pytest-a; none = derived/shared, serializes>
 Checks:
 C-01: exact check text from PLAN
 Reads:

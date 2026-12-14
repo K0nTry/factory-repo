@@ -57,7 +57,7 @@ MANDATORY CONSTRAINTS:
   Checks:
   - C-01: <plan text verbatim>
   Gate: <plan command, fails on base, passes after>
-  Gate resource: none
+  Gate resource: <same distinct name as PLAN for parallel WPs, else none>
   Return: write returns/WP-000.md (do not commit it) and stop. No merge, no next package.
   Rules:
   <the builder rules block word for word>
@@ -71,6 +71,8 @@ MANDATORY CONSTRAINTS:
 - Check ids and texts identical to the PLAN (`C-01: ...`), never renamed or
   rewritten; every plan check covered by some ticket.
 - Gate is the plan's exact command, stated to fail on base and pass after.
+- Gate resource is the PLAN's verbatim; parallel WPs carry distinct names,
+  else pytest gates serialize on shared `test-suite`.
 - Context is a verbatim excerpt from the plan's ARCH, not a summary.
 - Goal is copied verbatim from the locked PLAN WP Goal into the ticket Goal field; Pi never invents or rewrites it. The same Goal rides on every retry/rotation; only state, attempt and correction notes change.
 - Reads bullets are copied verbatim from the WP's Reads in the locked PLAN
