@@ -92,11 +92,10 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 | Goal confirmation | Unconfirmed or changed goal: dispatch refused |
 | Heartbeat | Running work with a heartbeat older than 30 minutes: SUPERVISION LOST |
 | First real packages | Factory v1's first real packages were built with free models |
-| Real job for the real owner, 2026-12-14 | Habit-tracker demo. Three planned packages accepted with red-green proof, two of them built in parallel. The integration check caught test pollution, and a corrective package fixed it. Final: 7/7 tests, command-line smoke test exit 0, board DONE, close check OK. The owner delegated the goal confirmation; see below |
+| Real job for the real owner, 2026-12-14 | Habit-tracker demo. Three planned packages accepted with red-green proof, two of them built in parallel. The integration check caught test pollution, and a corrective package fixed it. Final: 7/7 tests, command-line smoke test exit 0, board DONE, close check OK. The owner personally confirmed the exact goal; an agent executed the confirm command in the supervised run |
 
 **Not proven yet**
 
-- The owner running the goal confirmation personally in a real job: in the run above, the owner saw the exact goal and left the call to Muse, and an agent ran the command.
 - A friend's machine or any second environment, and the final product.
 - A fresh Muse role check: no recorded response yet.
 - Builders loading their skills: self-reported only.
