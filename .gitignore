@@ -3,3 +3,14 @@ __pycache__/
 # local personal config, created by scripts/setup.py
 adapter/config.yaml
 runs/
+# local tool state and secrets (never commit)
+.planning/
+.unlazy/
+.opencode/
+.gsd-home/
+returns/
+GATES.md
+.env
+*.key
+*.pem
+.venv/
