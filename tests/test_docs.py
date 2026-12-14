@@ -144,3 +144,23 @@ def test_evidence_v1_section():
     assert 'UNPROVEN' in section
     assert ':\\Users\\' not in section
     assert not re.search(r'[\w.+-]+@[\w-]+\.[\w.]+', section)
+
+
+def test_readme_install_interface():
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert 'https://github.com/K0nTry/factory-repo.git' in text
+    assert 'requirements-dev.txt' in text
+    assert 'python -m pip install -r requirements-dev.txt' in text
+    quick = text.split('## Quick start', 1)[1].split('## Repository map', 1)[0]
+    assert '--core' in quick
+    assert 'confirm-goal' in quick
+
+
+def test_readme_licence_honesty():
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert 'all rights reserved' in text.lower()
+    assert 'no open-source licence is granted' in text.lower()
+    assert 'MIT License' not in text
+    assert 'Apache License' not in text
+    assert 'no license file' not in text.lower()
+    assert 'no licence file' not in text.lower()
