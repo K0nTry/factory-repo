@@ -107,3 +107,22 @@ and the job evidence:
 - Mechanical proof of builder skill loading and adherence for the V3 and V4 counted attempts. See the audit table: three archived Returns self-report the loads, V4 attempt 3 reports none, and no load is machine-attested.
 - Attribution and before/after content equality for the OpenCode jev-state timestamp hits recorded during V4.
 - The friend's own environment.
+
+## Real-owner run (2026-12-14)
+
+A small job run for the real owner from a fresh clone at `e3e5c48`: a
+Windows habit-tracker demo (README, streak calculator with tests, CLI).
+Free builder models only, no paid calls. The job records stay local.
+
+| Check | Observation |
+|---|---|
+| Goal gate before confirmation | `board init --plan`, `plan` and transition to RUNNING refused. |
+| Goal confirmation | The owner was shown the exact goal and replied that they trust Muse to judge and close it. An agent then ran `confirm-goal` on that authority: `GOAL CONFIRMED 8e9b6f12f80d`, exit 0. |
+| Planned packages | WP-01 and WP-02 in parallel, then WP-03. Each accepted on attempt 1, red-green OK. |
+| Integration | Running both test files together failed (6 failed): one test left a fake module behind. Corrective WP-04 accepted on attempt 1. Its test-only fix reads `NOT RED ON BASE` in the gate script; red on base was shown separately with the same command (exit 1). |
+| Delivered tree | Equals the tested tree. `pytest -q` 7 passed, CLI on the sample exit 0, secret scan OK, `reconcile --close-check` OK. |
+
+Not proven by this run: the owner running `confirm-goal` personally (the
+command is meant to be owner-only, and here it was not), a friend's
+environment, and final product judgment. Builder model identity rests on the
+dispatch record and the Return self-report.
