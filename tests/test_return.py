@@ -69,12 +69,22 @@ def test_empty_field():
     assert any("Empty" in reason for reason in reasons)
 
 
+def test_template_notes_exactly_once():
+    notes_lines = [line for line in TEMPLATE.splitlines() if line.startswith("Notes:")]
+    assert len(notes_lines) == 1
+    assert "exactly one field, written once (never repeat this label)" in notes_lines[0]
+    assert "at most 5 lines" in notes_lines[0]
+    assert TEMPLATE.strip().splitlines()[-1].startswith("Notes:")
+
+
 def test_raw_template():
     assert check(TICKET, TEMPLATE)[0] == "REJECT"
-    verdict, reasons = check(TICKET, GOOD.replace("Notes: example fixture.",
-                                                  "Notes: <at most 5 lines>"))
+    verdict, reasons = check(TICKET, GOOD.replace(
+        "Notes: example fixture.",
+        "Notes: <exactly one field, written once (never repeat this label); at most 5 lines>"))
     assert verdict == "REJECT"
-    assert any("<at most 5 lines>" in reason for reason in reasons)
+    assert any("<exactly one field, written once (never repeat this label); at most 5 lines>"
+               in reason for reason in reasons)
 
 
 def test_unchecked():

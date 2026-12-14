@@ -156,6 +156,14 @@ def test_readme_install_interface():
     assert 'confirm-goal' in quick
 
 
+def test_gate_resource_and_single_notes_documented():
+    readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+    flow = (ROOT / 'core' / 'flow.md').read_text(encoding='utf-8')
+    assert 'distinct `Gate resource:` names' in readme
+    assert 'distinct `Gate resource:` names' in flow
+    assert 'exactly one Notes field' in flow
+
+
 def test_readme_licence_honesty():
     text = (ROOT / 'README.md').read_text(encoding='utf-8')
     assert 'all rights reserved' in text.lower()

@@ -33,6 +33,9 @@ def test_plan_and_ticket_lint_clean():
                   'Tasks:', 'Gate:']:
         assert field in plan
     assert 'C-01: exact check text from PLAN' in plan
+    assert 'Gate resource:' in plan and 'distinct name per WP' in plan
+    assert 'Gate resource:' in ticket and 'same distinct name as PLAN' in ticket
+    assert 'exactly one Notes field' in ticket
 
 
 def test_state_max_15_lines():

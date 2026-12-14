@@ -12,7 +12,7 @@ Use GSD Core execution-only if installed in this folder, else GSD-lite: do Tasks
 Edit and commit only May touch files. Never use git add -f. Never commit returns/, GATES.md, .unlazy/.
 Never push, merge, rebase, reset, switch branch, or touch main.
 Run every Check yourself and paste the real command, exit code and output. Anything not run goes under UNCHECKED.
-Write the Return exactly in the Return format, then stop."""
+Write the Return exactly in the Return format — exactly one Notes field, last and never repeated — then stop."""
 
 
 def _ticket(checks='- C-01: one\n', may='- src/a.py\n'):

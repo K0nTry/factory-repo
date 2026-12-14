@@ -204,6 +204,20 @@ def test_plan_gate_resource_conflict(tmp_path):
     assert 'lock conflict with WP-001 (gate-resource: test-suite)' in wait
 
 
+def test_plan_explicit_distinct_gate_resources_dispatch_parallel(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', may=('src/a.py',), gate='python -m pytest tests/test_a.py',
+            gate_resource='pytest-a')
+    _ticket(job, 'WP-002', may=('src/b.py',), gate='python -m pytest tests/test_b.py',
+            gate_resource='pytest-b')
+    _init(job)
+    proc = _run('plan', job, '--slots', '2', '--separate-worktrees')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    dispatch, wait = _sections(proc.stdout)
+    assert 'WP-001' in dispatch and 'WP-002' in dispatch
+    assert wait.strip() == '- none'
+
+
 def test_gate_resource_explicit(tmp_path):
     job = tmp_path / 'job'
     _ticket(job, 'WP-001', may=('src/a.py',), gate='python -m pytest -q',
