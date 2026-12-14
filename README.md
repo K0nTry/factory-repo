@@ -10,7 +10,7 @@
 
 Factory coordinates AI coding agents for an owner who is not a developer. A supervisor assistant (Muse) translates the owner's goal, one paid planning call locks a plan, free models build small packages, and mechanical checks decide what counts as done. A package closes only on evidence: a Gate that fails before the work and passes after it, real command output, and a structured Return.
 
-> **Status:** v1, first real job closed. Tests run locally with `python -m pytest -q`; a CI workflow (`.github/workflows/ci.yml`) runs the suite and secret scan on push/PR to main. No license file yet. Several things are deliberately listed as **unproven** — see [Honest limits](#honest-limits).
+> **Status:** v1, first real job closed. Tests run locally with `python -m pytest -q` after `python -m pip install -r requirements-dev.txt`; a CI workflow (`.github/workflows/ci.yml`) runs the suite and secret scan on push/PR to main. No open-source licence is granted (see [Contributing](#contributing)). Several things are deliberately listed as **unproven** — see [Honest limits](#honest-limits).
 
 ---
 
@@ -124,17 +124,18 @@ Each role reads a fixed, minimal set of files — nothing else, and never chat h
 
 ## Quick start
 
-Requirements: Windows (the guide is written for it), Git, Python 3.9+. Factory installs no packages.
+Requirements: Windows (the guide is written for it), Git, Python 3.9+ (tested 3.12.10). The core runtime installs no packages; dev/test dependencies come from `requirements-dev.txt`.
 
-1. **Clone** — setup refuses a ZIP copy:
+1. **Clone** — setup refuses a ZIP copy. Recommended path is `C:\src\factory-repo`:
    ```text
-   git clone <repo URL> factory-repo
+   git clone https://github.com/K0nTry/factory-repo.git C:\src\factory-repo
    ```
-2. **Set up** inside the folder:
+2. **Install the dev/test dependencies, then set up** inside the folder:
    ```text
-   python scripts/setup.py
+   python -m pip install -r requirements-dev.txt
+   python scripts/setup.py --core
    ```
-   It checks Python, creates your local adapter config from the example (never overwriting an existing one), checks the core files and runs the core tests. Add `--core` to skip skill checks.
+   It checks Python, creates your local adapter config from the example (never overwriting an existing one), checks the core files and runs the core tests. For a first run use `--core` to skip the optional skill checks; a full run without it also checks skills.
 3. **Configure** the local adapter config with models from your own tools. Never commit passwords, tokens or cookies.
 4. **Connect** the folder to your agent tools and open it in Muse; asked "what is your role here?", it should answer *supervisor*.
 5. **Start a project and a job:**
@@ -143,7 +144,7 @@ Requirements: Windows (the guide is written for it), Git, Python 3.9+. Factory i
    python scripts/init_project.py init-job <target> <job>
    python scripts/init_project.py check-project <target>
    ```
-   Existing projects need only `init-job`.
+   The `confirm-goal` step is owner-run only — the owner runs `python scripts/board.py confirm-goal <target>/runs/<job>`; agents never self-confirm. Existing projects need only `init-job`.
 
 The full step-by-step guide (in Greek, for non-developers), including skill setup and the Claude/Codex skill junction: **`docs/install.md`**.
 
@@ -178,7 +179,7 @@ Job records are written under `runs/<job>/` (PLAN, STATE, BOARD.md, tickets, ret
 
 ## Evidence and status
 
-- **Test suite:** run locally with `python -m pytest -q`. A CI workflow (`.github/workflows/ci.yml`) runs the suite and secret scan on push/PR to main; the CI badge above shows the hosted result.
+- **Test suite:** run locally with `python -m pytest -q` (after `python -m pip install -r requirements-dev.txt`). A CI workflow (`.github/workflows/ci.yml`) runs the suite and secret scan on push/PR to main; the CI badge above shows the hosted result.
 - **First real job (Factory v1):** packages built by free models, each verified by the scripts above. Proofs V1, V2 and V5 passed; V3 closed with Return ACCEPT and red-green OK (one recorded gap, below); V4 was a deliberate honest-failure run where three counted attempts failed and the job stopped mechanically instead of claiming success.
 - **Mechanical checks catch gaps:** in trials, ticket lint rejected an incomplete ticket, the Return checker rejected incomplete Returns, and an always-green Gate was rejected by the red-green proof.
 
@@ -206,6 +207,6 @@ These are recorded as **UNPROVEN** in `docs/evidence.md` and are not claimed her
 
 ## Contributing
 
-Factory is developed through its own flow: changes are planned as packages, built on a work branch, verified by the scripts and tests, and delivered as one commit. Before proposing a change, read `AGENTS.md` and run `python -m pytest -q`. Product direction lives in `docs/factory-v1/ROADMAP.md`.
+Factory is developed through its own flow: changes are planned as packages, built on a work branch, verified by the scripts and tests, and delivered as one commit. Before proposing a change, read `AGENTS.md`, run `python -m pip install -r requirements-dev.txt`, then `python -m pytest -q`. Product direction lives in `docs/factory-v1/ROADMAP.md`.
 
-No license file is included yet.
+No open-source licence is granted. All rights reserved; private evaluation only, until/unless the owner chooses a licence.
