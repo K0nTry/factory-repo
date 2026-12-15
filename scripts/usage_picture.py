@@ -9,6 +9,8 @@ Real local sources only:
 
 Prints percentages only - no account ids, tokens, or session content.
 Unknown source prints UNKNOWN. Exit 0 if at least one source read, else 2.
+--guard mode: ALLOW|BLOCK|UNKNOWN lines per window, BLOCK at >=90%;
+exit 3 if any BLOCK, else 4 if any UNKNOWN, else 0.
 """
 import glob
 import json
@@ -16,11 +18,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-HOME = Path.home()
 
-
-def claude_picture():
-    path = HOME / ".claude.json"
+def claude_picture(home=None):
+    path = (Path.home() if home is None else Path(home)) / ".claude.json"
     if not path.is_file():
         return None
     try:
@@ -36,9 +36,10 @@ def claude_picture():
     return out or None
 
 
-def codex_picture():
+def codex_picture(home=None):
+    home = Path.home() if home is None else Path(home)
     files = sorted(
-        glob.glob(str(HOME / ".codex" / "sessions" / "**" / "*.jsonl"), recursive=True),
+        glob.glob(str(home / ".codex" / "sessions" / "**" / "*.jsonl"), recursive=True),
         key=lambda p: Path(p).stat().st_mtime, reverse=True)
     best = None
     for path in files[:5]:
@@ -64,10 +65,38 @@ def codex_picture():
     return out or None
 
 
-def main():
+def _guard(home=None):
+    pictures = {"claude": claude_picture(home), "codex": codex_picture(home)}
+    windows = {
+        "claude": ("five_hour", "seven_day"),
+        "codex": ("primary_5h", "secondary_week"),
+    }
+    blocked = unknown = False
+    for provider, names in windows.items():
+        pic = pictures[provider]
+        for window in names:
+            entry = pic.get(window) if pic else None
+            pct = entry[0] if entry else None
+            try:
+                value = float(pct)
+            except (TypeError, ValueError):
+                print(f"UNKNOWN {provider} {window} ? resets ?")
+                unknown = True
+                continue
+            status = "BLOCK" if value >= 90 else "ALLOW"
+            blocked = blocked or status == "BLOCK"
+            print(f"{status} {provider} {window} {pct}% resets {entry[1] or '?'}")
+    return 3 if blocked else 4 if unknown else 0
+
+
+def main(argv=None, home=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if "--guard" in argv:
+        return _guard(home)
     found = 0
     for label, fn in (("claude", claude_picture), ("codex", codex_picture)):
-        pic = fn()
+        pic = fn(home)
         if not pic:
             print(f"{label}: UNKNOWN")
             continue

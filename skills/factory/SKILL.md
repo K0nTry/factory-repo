@@ -24,6 +24,9 @@ Before dispatching any builder/agent, run `python scripts/usage_picture.py` (rea
 - A small necessary paid call may proceed, with a warning stated to the owner first.
 - UNKNOWN means unreadable: say so honestly; do not invent percentages. Fall back to hit-in-thread (limit error in session) + rotate to another free model within attempts.
 - T3 exposes no usage; `opencode stats` is aggregate-only (no remaining quota, no per-model percent).
+- Run `python scripts/usage_picture.py --guard` before dispatch: prints `ALLOW|BLOCK|UNKNOWN <provider> <window> <pct>% resets <iso>`; exit 0 allow / 3 block (≥90%) / 4 unknown.
+- On exit 3 (BLOCK): do not dispatch to that provider; rotate to a free model or ask the owner.
+- On exit 4 (UNKNOWN): source unreadable — say so, do not invent percentages; fall back to hit-in-thread + free rotation within attempts.
 
 ## Hard boundaries
 

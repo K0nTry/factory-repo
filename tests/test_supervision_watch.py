@@ -1,0 +1,219 @@
+import json
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
+import supervision_watch
+from supervision_watch import classify, main
+
+ROOT = Path(__file__).resolve().parent.parent
+NOW = 1_797_345_200_000
+
+
+def _row(**kw):
+    base = {'id': 'ses_x', 'title': 'Title', 'time_created': NOW - 60_000,
+            'time_updated': NOW - 1_000, 'time_idle': None, 'idle_outcome': None}
+    base.update(kw)
+    return base
+
+
+def _tool(name, status, key='tool'):
+    return {'type': 'tool', key: name, 'state': {'status': status}}
+
+
+def test_classify_pending_question_running():
+    parts = [_tool('question', 'running')]
+    assert classify(_row(), parts, NOW, 300) == 'PENDING-QUESTION'
+
+
+def test_classify_pending_precedence_over_failed_and_stall():
+    old = _row(idle_outcome='failed', time_updated=NOW - 9_999_999)
+    assert classify(old, [_tool('question', 'pending')], NOW, 300) == 'PENDING-QUESTION'
+    # real db shape: tool name under "name", not "tool"
+    assert classify(_row(), [_tool('question', 'running', key='name')], NOW, 300) == 'PENDING-QUESTION'
+
+
+def test_classify_latest_tool_part_only():
+    parts = [_tool('question', 'completed'), _tool('question', 'running')]
+    assert classify(_row(), parts, NOW, 300) == 'RUNNING'
+
+
+def test_classify_finish():
+    assert classify(_row(idle_outcome='succeeded'), [_tool('read', 'completed')], NOW, 300) == 'FINISH'
+
+
+def test_classify_failed():
+    assert classify(_row(idle_outcome='failed'), [], NOW, 300) == 'FAILED'
+
+
+def test_classify_interrupted():
+    assert classify(_row(idle_outcome='interrupted'), [], NOW, 300) == 'INTERRUPTED'
+
+
+def test_classify_stall():
+    assert classify(_row(time_updated=NOW - 400_000), [], NOW, 300) == 'STALL'
+    # boundary: age == stall_after is not yet a stall (rule is age > stall_after)
+    assert classify(_row(time_updated=NOW - 300_000), [], NOW, 300) == 'RUNNING'
+
+
+def test_classify_running():
+    assert classify(_row(time_updated=NOW - 1_000), [_tool('read', 'running')], NOW, 300) == 'RUNNING'
+
+
+def test_classify_idle_unknown():
+    assert classify(_row(idle_outcome='something-else'), [], NOW, 300) == 'IDLE-UNKNOWN'
+    assert classify(_row(time_updated=None), [], NOW, 300) == 'IDLE-UNKNOWN'
+
+
+def _fixture_db(tmp_path):
+    now = int(time.time() * 1000)
+    db = tmp_path / 'opencode.db'
+    conn = sqlite3.connect(db)
+    conn.executescript(
+        'CREATE TABLE session_v2(id TEXT, title TEXT, time_created INTEGER,'
+        ' time_updated INTEGER, time_idle INTEGER, idle_outcome TEXT);'
+        'CREATE TABLE session_part(session_id TEXT, type TEXT, ordinal INTEGER,'
+        ' data TEXT, time_created INTEGER);')
+    sessions = [
+        ('ses_pending', 'Pending\nQuestion\tTitle', now - 900_000, now - 1_000, None, None),
+        ('ses_done', 'Done title', now - 800_000, now - 2_000, now - 2_000, 'succeeded'),
+        ('ses_fail', 'Failed title', now - 700_000, now - 3_000, now - 3_000, 'failed'),
+        ('ses_stall', 'Stall title', now - 600_000, now - 400_000, None, None),
+        ('ses_run', 'Running title', now - 500_000, now - 1_000, None, None),
+    ]
+    conn.executemany('INSERT INTO session_v2 VALUES (?,?,?,?,?,?)', sessions)
+    parts = [
+        ('ses_pending', 'tool', 0, json.dumps(
+            {'type': 'tool', 'tool': 'question',
+             'state': {'status': 'running', 'input': {'questions': ['SECRET-PART-TEXT']}}}), now - 1_000),
+        ('ses_run', 'tool', 0, json.dumps(_tool('read', 'running')), now - 500),
+    ]
+    conn.executemany('INSERT INTO session_part VALUES (?,?,?,?,?)', parts)
+    conn.commit()
+    conn.close()
+    return db
+
+
+def test_cli_once_fixture_db(tmp_path):
+    db = _fixture_db(tmp_path)
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / 'scripts' / 'supervision_watch.py'), '--db', str(db),
+         '--once', '--limit', '20', '--stall-after-sec', '300'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace')
+    assert proc.returncode == 0, proc.stderr
+    lines = proc.stdout.strip().splitlines()
+    assert len(lines) == 5
+    states = {}
+    for line in lines:
+        _, state, sid, *title = line.split(' ')
+        states[sid] = state
+        assert ' '.join(title) == ' '.join(' '.join(title).split())  # single-line title
+    assert states == {'ses_pending': 'PENDING-QUESTION', 'ses_done': 'FINISH', 'ses_fail': 'FAILED',
+                      'ses_stall': 'STALL', 'ses_run': 'RUNNING'}
+    assert 'Pending Question Title' in proc.stdout
+    assert 'SECRET-PART-TEXT' not in proc.stdout  # part text/content never printed
+
+
+def test_cli_session_filter(tmp_path, capsys):
+    db = _fixture_db(tmp_path)
+    assert main(['--db', str(db), '--once', '--session', 'ses_done']) == 0
+    out = capsys.readouterr().out
+    assert out.strip() == 'EVENT FINISH ses_done Done title'
+
+
+def test_cli_missing_db_exit2(tmp_path, capsys):
+    assert main(['--db', str(tmp_path / 'nope.db'), '--once']) == 2
+    assert 'not found' in capsys.readouterr().err
+
+
+def test_cli_missing_tables_exit2(tmp_path, capsys):
+    db = tmp_path / 'empty.db'
+    conn = sqlite3.connect(db)
+    conn.execute('CREATE TABLE session_v2(id TEXT)')
+    conn.commit()
+    conn.close()
+    assert main(['--db', str(db), '--once']) == 2
+    assert 'missing table' in capsys.readouterr().err
+
+
+_EXPECTED = {'ses_pending': 'PENDING-QUESTION', 'ses_done': 'FINISH', 'ses_fail': 'FAILED',
+             'ses_stall': 'STALL', 'ses_run': 'RUNNING'}
+
+
+def _run_once(db, state, capsys):
+    assert main(['--db', str(db), '--once', '--limit', '20', '--stall-after-sec', '300',
+                 '--state-file', str(state)]) == 0
+    return capsys.readouterr()
+
+
+def test_state_file_first_run_emits_and_writes(tmp_path, capsys):
+    db = _fixture_db(tmp_path)
+    state = tmp_path / 'state.json'
+    captured = _run_once(db, state, capsys)
+    assert len(captured.out.strip().splitlines()) == 5
+    assert captured.err == ''  # missing state file = empty, no warning
+    assert json.loads(state.read_text(encoding='utf-8')) == _EXPECTED
+
+
+def test_state_file_rerun_emits_nothing(tmp_path, capsys):
+    db = _fixture_db(tmp_path)
+    state = tmp_path / 'state.json'
+    _run_once(db, state, capsys)
+    captured = _run_once(db, state, capsys)
+    assert captured.out == ''
+    assert 'EVENT' not in captured.out
+    assert json.loads(state.read_text(encoding='utf-8')) == _EXPECTED
+
+
+def test_state_file_transition_only(tmp_path, capsys):
+    db = _fixture_db(tmp_path)
+    state = tmp_path / 'state.json'
+    _run_once(db, state, capsys)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE session_v2 SET idle_outcome='succeeded' WHERE id='ses_run'")
+    conn.commit()
+    conn.close()
+    captured = _run_once(db, state, capsys)
+    assert captured.out.strip() == 'EVENT FINISH ses_run Running title'
+    saved = json.loads(state.read_text(encoding='utf-8'))
+    assert saved['ses_run'] == 'FINISH'
+    assert {k: v for k, v in saved.items() if k != 'ses_run'} == {
+        k: v for k, v in _EXPECTED.items() if k != 'ses_run'}
+
+
+def test_state_file_corrupt_recovers(tmp_path, capsys):
+    db = _fixture_db(tmp_path)
+    state = tmp_path / 'state.json'
+    state.write_bytes(b'\x00\xff garbage {{{')
+    captured = _run_once(db, state, capsys)
+    assert 'warning' in captured.err
+    assert len(captured.out.strip().splitlines()) == 5
+    assert json.loads(state.read_text(encoding='utf-8')) == _EXPECTED
+
+
+def test_state_file_missing_parent_exit2(tmp_path, capsys):
+    db = _fixture_db(tmp_path)
+    state = tmp_path / 'nope' / 'state.json'
+    assert main(['--db', str(db), '--once', '--state-file', str(state)]) == 2
+    assert 'parent' in capsys.readouterr().err
+    assert not state.exists()
+
+
+def test_state_file_loop_dedupes_across_restarts(tmp_path, capsys, monkeypatch):
+    db = _fixture_db(tmp_path)
+    state = tmp_path / 'state.json'
+
+    def _interrupt(_secs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(supervision_watch.time, 'sleep', _interrupt)
+    argv = ['--db', str(db), '--limit', '20', '--stall-after-sec', '300',
+            '--interval', '0', '--state-file', str(state)]
+    assert main(argv) == 0
+    assert len(capsys.readouterr().out.strip().splitlines()) == 5
+    assert json.loads(state.read_text(encoding='utf-8')) == _EXPECTED
+    assert main(argv) == 0
+    assert capsys.readouterr().out == ''
