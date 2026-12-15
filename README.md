@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml)
 
-**Prototype.** Factory is a working prototype for supervised local use, not a production product. It is Windows-first: macOS and Linux are untested.
+**Prototype.** Factory is a working prototype for supervised local use, not a production product. Support is Windows-first.
 
 **Agents do the work. Checks decide when it is done.**
 
@@ -12,7 +12,7 @@ Factory runs no AI models itself. Your own agent apps do the work, and Factory's
 
 - **You, the owner:** give the goal, confirm it, and decide approvals and exceptions. You never read code.
 - **Muse, the supervisor in this setup:** turns your goal into scope, limits and cost, and reports to you in plain words.
-- **The agents:** lock a plan, split it into small tickets, and build the tickets in parallel.
+- **The agents:** an Opus architect locks one plan (after your approval), the Ember orchestrator splits and dispatches small tickets, and free builders build them.
 - **Proof:** each piece needs a test that fails before the work and passes after it. Then the whole test suite must pass.
 
 *AI agent reading this? Go to [For AI agents](#for-ai-agents).*
@@ -21,16 +21,16 @@ Factory runs no AI models itself. Your own agent apps do the work, and Factory's
 >
 > - **Τι είναι:** κανόνες και μικροί έλεγχοι που βάζουν AI βοηθούς να κάνουν μια δουλειά λογισμικού για σένα. Κάθε κομμάτι κλείνει μόνο όταν ένας έλεγχος αποδείξει ότι έγινε.
 > - **Εσύ:** λες τον στόχο, τον επιβεβαιώνεις και αποφασίζεις όταν οι κανόνες σταματούν και σε ρωτούν. Κώδικα δεν διαβάζεις.
-> - **Η Muse:** μετατρέπει τον στόχο σε εύρος, όρια και κόστος και σου τα λέει απλά. Το σχέδιο το κλειδώνει ξεχωριστός σχεδιαστής· τη δουλειά τη χτίζουν δωρεάν μοντέλα.
+> - **Η Muse:** μετατρέπει τον στόχο σε εύρος, όρια και κόστος και σου τα λέει απλά. Το σχέδιο το κλειδώνει ο αρχιτέκτονας Opus με μία κλήση, μόνο αφού το εγκρίνεις· τη δουλειά τη χτίζουν δωρεάν μοντέλα, με συντονιστή τον Ember.
 > - **Απόδειξη:** ένα τεστ αποτυγχάνει πριν τη δουλειά και περνά μετά· στο τέλος περνούν όλα τα τεστ.
-> - **Όριο:** πρωτότυπο για τοπική χρήση με επίβλεψη, Windows-first. Όχι για πελάτες, χρήματα ή προσωπικά δεδομένα.
+> - **Όριο:** πρωτότυπο για τοπική χρήση με επίβλεψη. Όχι για πελάτες, χρήματα ή προσωπικά δεδομένα.
 
 ## How it works
 
-You bring a goal and a project folder. Muse sits at the centre: it talks with you, while the agents work in T3 Code.
+You bring a goal and a project folder. Muse, the supervisor, commands the agents and reports to you in plain words, while the agents work in T3 Code.
 
 ```text
-goal + project folder → Muse → locked plan → tickets → builders in parallel → red-green check → verified result
+goal + project folder → Muse supervisor → owner approval → Opus architect (one plan call) → Ember orchestrator → tickets → free builders → red-green check → verified result
 ```
 
 **T3 Code** is the workspace where the orchestrator and builders run. You create one T3 Code project on the Factory folder.
@@ -38,13 +38,14 @@ goal + project folder → Muse → locked plan → tickets → builders in paral
 | Role | What it does | What it leaves to others |
 |---|---|---|
 | **Owner** (you) | Gives and confirms the goal; decides approvals and exceptions | Reading diffs and code |
-| **Muse** (supervisor) | Turns the goal into scope, limits and cost; reports to you in plain words | Passing messages between orchestrator and builders |
-| **Architect** | One paid planning call that locks the plan | Building and verifying |
-| **Splitter** (free model) | Splits the plan into checked tickets | Planning and dispatching |
-| **Orchestrator** (one thread) | Owns the task board, dispatch, retries and escalation | Designing and fixing code |
-| **Builders** (free models) | Build one ticket each; commit and hand back a report with real output | Pushing, merging, the default branch |
+| **Muse** (supervisor) | Commands the agents; turns the goal into scope, limits and cost; reports to you in plain words | Passing messages between orchestrator and builders |
+| **Architect** (Opus) | One paid plan call, only after owner approval, that locks the plan | Building and verifying |
+| **Splitter** (free model) | Splits the locked plan into checked tickets | Planning and dispatching |
+| **Orchestrator** (Ember, max effort) | Owns the task board, dispatch, retries and escalation | Designing and fixing code |
+| **Builders** (free models, max effort) | Build one ticket each, at most 2 attempts per ticket; commit and hand back a report with real output | Pushing, merging, the default branch |
+| **Pi** (optional) | Text-only template/text help in [optional/pi/](optional/pi/); off by default | Repo builds, planning and dispatch |
 
-Paid models are used only for planning, orchestration, supervision and hard recovery. Factory's core does not depend on Muse or on any one model: your models, accounts and connections live in `adapter/`.
+The only paid call named here is the architect's one plan call; the orchestrator is Ember at max effort and the builders are free models at max effort. Factory's core does not depend on Muse or on any one model: your models, accounts and connections live in `adapter/`.
 
 **Words used below**
 
@@ -54,6 +55,14 @@ Paid models are used only for planning, orchestration, supervision and hard reco
 - **Gate:** a test that fails before the work (red) and passes after it (green).
 - **Return:** the builder's structured hand-back, with real command output.
 - **Failure Card:** the structured note required on every FAIL or BLOCKED return (`templates/failure-card.md`), built by `scripts/failure_card.py`.
+- **Evidence card:** a redacted, shareable summary built from a Return by `scripts/evidence_card.py`; secrets and personal paths are removed.
+
+**Supervision, usage and handoff**
+
+- **Usage guard:** before dispatch, run `scripts/usage_picture.py` with `--guard`. No big paid job at 90% or more of the day/week window; on a hit, rotate to a free model. An unknown reading is stated honestly as UNKNOWN, never treated as clear.
+- **Supervision watcher:** `scripts/supervision_watch.py` reports PENDING-QUESTION, FINISH and STALL (and FAILED/INTERRUPTED) session states.
+- **Daily state:** `scripts/daily_state.py` settle writes the day's note from the job STATE and records the previous thread id for handoff.
+- **Lifecycle:** `scripts/lifecycle.py` discloses dependencies and handles install, update, rollback and uninstall; `scripts/setup.py` is the setup check used in Quick start.
 
 ## How "done" is proven
 
@@ -66,7 +75,7 @@ Each package passes four checks, in this order:
 
 Limits are set before any work starts:
 
-- at most 3 attempts per package (1 try + 2 retries);
+- at most 2 attempts per ticket (1 try + 1 retry);
 - one correction before any redesign;
 - a timeout per package.
 
@@ -80,9 +89,9 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 
 | What was tested | Result |
 |---|---|
-| CI on Windows, Python 3.12.10 | Full test suite passes; secret scan clean |
+| CI on Windows, macOS and Ubuntu, Python 3.9 and 3.12.10 | 6/6 green on the final commit; 204 tests passing; secret scan clean |
 | Honest success | Small sample: Gate red (exit 1) before the work, green (exit 0) after |
-| Honest failure | Impossible Gate: 3 attempts, then STOP; main branch unchanged |
+| Honest failure | Impossible Gate: maximum 2 attempts, then STOP; main branch unchanged |
 | Bad inputs | Rejected |
 | Repeatable setup | Clean Windows clone set up twice; a ZIP copy is refused |
 | Install guide | Fresh copy: setup PASS. A second clean run, with a simulated owner, found 3 problems; all fixed in PR #4 |
@@ -97,13 +106,12 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 - A fresh Muse role check: no recorded response yet.
 - Builders loading their skills: self-reported only.
 - The single-commit delivery rule: a rule, not yet proof.
-- macOS and Linux: untested. Factory is Windows-first.
 
 > **Before Quick start:** read [TRUST.md](TRUST.md) — what Factory reads, what it writes, and what it never does.
 
 ## Quick start
 
-**You need:** Windows, Git, Python 3.9 or newer (tested on 3.12.10), T3 Code, and at least one agent app.
+**You need:** Windows, Git, Python 3.9 or newer, T3 Code, and at least one agent app. CI runs Python 3.9 and 3.12.10 on Windows, macOS and Ubuntu — 6/6 green on the final commit, 204 tests passing.
 
 1. Clone with Git. Setup refuses a ZIP copy.
 
@@ -134,6 +142,8 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
    python scripts/board.py confirm-goal <target>/runs/<job>
    ```
 
+Lifecycle after setup — dependency disclosure, install, update, rollback and uninstall — is handled by `scripts/lifecycle.py`.
+
 Full guide: [docs/install.md](docs/install.md).
 
 ## Safe use
@@ -160,13 +170,13 @@ Full guide: [docs/install.md](docs/install.md).
 |---|---|
 | [AGENTS.md](AGENTS.md) | Rules for every agent; agents start here |
 | [core/roles.md](core/roles.md), [core/flow.md](core/flow.md), [core/rules.md](core/rules.md) | The rulebook: who does what, in what order, under which rules |
-| `scripts/` | The checks: `setup.py`, `init_project.py`, `board.py`, `gate.py`, `ticket_lint.py`, `return_check.py`, `heartbeat.py`, `secret_scan.py`, `failure_card.py`, `proof_check.py`, `usage_picture.py` |
+| `scripts/` | The checks: `setup.py`, `init_project.py`, `board.py`, `gate.py`, `ticket_lint.py`, `return_check.py`, `heartbeat.py`, `secret_scan.py`, `failure_card.py`, `evidence_card.py`, `proof_check.py`, `usage_picture.py`, `supervision_watch.py`, `daily_state.py`, `lifecycle.py` |
 | [factory.plugin.json](factory.plugin.json), [docs/plugin-contract.md](docs/plugin-contract.md) | Plugin manifest and what a host may call |
 | [TRUST.md](TRUST.md) | What Factory reads, writes, and never does — read before Quick start |
 | [adapter/config.example.yaml](adapter/config.example.yaml) | Template for your personal models, accounts and connections |
 | [templates/](templates/) | Templates for plans, tickets, Returns, boards and project documents |
 | [examples/sample-project/](examples/sample-project/) | A small sample project |
-| [optional/pi/](optional/pi/) | Optional Pi splitter, off by default |
+| [optional/pi/](optional/pi/) | Optional Pi: text-only template/text help, off by default; never builds the repo |
 | [docs/install.md](docs/install.md) | Full install guide |
 | [docs/reading-map.md](docs/reading-map.md) | Who reads which file |
 | [docs/evidence.md](docs/evidence.md) | Evidence summary |
