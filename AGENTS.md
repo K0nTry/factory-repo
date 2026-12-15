@@ -53,3 +53,12 @@ creates every TODO row at once and tickets dispatch as they lint (see
 - `python scripts/board.py` (init/reconcile/plan/transition/confirm-goal/status): the job task board.
 
 This repo's product work: `docs/factory-v1/ROADMAP.md`.
+
+## S1 boundaries (plugin)
+
+- `factory.plugin.json` is the plugin manifest and contract; see `docs/plugin-contract.md` for what a host may call.
+- `skills/factory/SKILL.md` is agent behaviour for a fresh Muse/OpenCode session starting Factory work; it does not override this file.
+- `ONBOARD.md` is the human entry point; this file (`AGENTS.md`) remains the repo rules and wins on any conflict.
+- A Failure Card is required on every FAIL or BLOCKED return: use `templates/failure-card.md` via `scripts/failure_card.py` (3 fields, secrets and personal paths redacted).
+- Plugin files add no new permissions: no push/merge/rebase/reset by builders, no secrets in tracked files, one commit per task inside may-touch only.
+- Goal confirmation stays owner-run only; no plugin entrypoint may dispatch work on an unconfirmed or drifted goal.

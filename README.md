@@ -2,17 +2,13 @@
 
 [![CI](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml)
 
-![Illustration of a dark command centre. Muse, the supervisor, stands at the central console labelled MUSE / T3 CODE. Logos of AI model makers surround it: Claude and ChatGPT/Codex at the top, Grok, DeepSeek and Qwen on the left, Kimi, Gemini, Pi and Step on the right. OpenCode builders work below. The owner's goal enters from the left; a verification gate stands on the right.](assets/readme-hero.jpg)
-
-<sub>The logos show examples of models an owner may connect through their own tools. They do not mean partnership, endorsement, or tested support for each model. Names and logos belong to their owners.</sub>
-
-**Prototype.** Factory is a working prototype for supervised local use, not a production product.
+**Prototype.** Factory is a working prototype for supervised local use, not a production product. It is Windows-first: macOS and Linux are untested.
 
 **Agents do the work. Checks decide when it is done.**
 
-Factory is a rulebook plus a few small checking scripts. It lets AI agents carry out a software job for someone who does not write code, and it closes each piece of work only on proof. An agent's report is a claim; a passing check is evidence.
+Factory is a rulebook plus a few small checking scripts. It lets your own AI agent apps carry out a software job for someone who does not write code, and it closes each piece of work only on proof. An agent's report is a claim; a passing check is evidence.
 
-Factory runs no AI models itself. Your own agent apps do the work inside **T3 Code**, the workspace where the agents run, and Factory's scripts check what they hand back.
+Factory runs no AI models itself. Your own agent apps do the work, and Factory's scripts check what they hand back. What exists: roles, tickets, Gates, Returns, Failure Cards, and proof checks (return, scope, red-green and full-suite checks), plus a plugin manifest (`factory.plugin.json`) listing the entrypoints a host may call — see [docs/plugin-contract.md](docs/plugin-contract.md). Job files stay local under `runs/<job>/` and never enter the target project's history. Builders never push, merge, rebase, reset, or touch the default branch. Goal confirmation is owner-run only: an unconfirmed or changed goal blocks dispatch.
 
 - **You, the owner:** give the goal, confirm it, and decide approvals and exceptions. You never read code.
 - **Muse, the supervisor in this setup:** turns your goal into scope, limits and cost, and reports to you in plain words.
@@ -27,7 +23,7 @@ Factory runs no AI models itself. Your own agent apps do the work inside **T3 Co
 > - **Εσύ:** λες τον στόχο, τον επιβεβαιώνεις και αποφασίζεις όταν οι κανόνες σταματούν και σε ρωτούν. Κώδικα δεν διαβάζεις.
 > - **Η Muse:** μετατρέπει τον στόχο σε εύρος, όρια και κόστος και σου τα λέει απλά. Το σχέδιο το κλειδώνει ξεχωριστός σχεδιαστής· τη δουλειά τη χτίζουν δωρεάν μοντέλα.
 > - **Απόδειξη:** ένα τεστ αποτυγχάνει πριν τη δουλειά και περνά μετά· στο τέλος περνούν όλα τα τεστ.
-> - **Όριο:** πρωτότυπο για τοπική χρήση με επίβλεψη. Όχι για πελάτες, χρήματα ή προσωπικά δεδομένα.
+> - **Όριο:** πρωτότυπο για τοπική χρήση με επίβλεψη, Windows-first. Όχι για πελάτες, χρήματα ή προσωπικά δεδομένα.
 
 ## How it works
 
@@ -57,6 +53,7 @@ Paid models are used only for planning, orchestration, supervision and hard reco
 - **Board:** the job's task map (`BOARD.md`), computed from the tickets. After setup, only the orchestrator writes it.
 - **Gate:** a test that fails before the work (red) and passes after it (green).
 - **Return:** the builder's structured hand-back, with real command output.
+- **Failure Card:** the structured note required on every FAIL or BLOCKED return (`templates/failure-card.md`), built by `scripts/failure_card.py`.
 
 ## How "done" is proven
 
@@ -83,7 +80,7 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 
 | What was tested | Result |
 |---|---|
-| CI on Windows, Python 3.12.10 | 118 tests pass; secret scan clean on 62 files |
+| CI on Windows, Python 3.12.10 | Full test suite passes; secret scan clean |
 | Honest success | Small sample: Gate red (exit 1) before the work, green (exit 0) after |
 | Honest failure | Impossible Gate: 3 attempts, then STOP; main branch unchanged |
 | Bad inputs | Rejected |
@@ -100,8 +97,9 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 - A fresh Muse role check: no recorded response yet.
 - Builders loading their skills: self-reported only.
 - The single-commit delivery rule: a rule, not yet proof.
-- Every model shown in the hero: no test evidence for each one.
 - macOS and Linux: untested. Factory is Windows-first.
+
+> **Before Quick start:** read [TRUST.md](TRUST.md) — what Factory reads, what it writes, and what it never does.
 
 ## Quick start
 
@@ -162,7 +160,9 @@ Full guide: [docs/install.md](docs/install.md).
 |---|---|
 | [AGENTS.md](AGENTS.md) | Rules for every agent; agents start here |
 | [core/roles.md](core/roles.md), [core/flow.md](core/flow.md), [core/rules.md](core/rules.md) | The rulebook: who does what, in what order, under which rules |
-| `scripts/` | The checks: `setup.py`, `init_project.py`, `board.py`, `gate.py`, `ticket_lint.py`, `return_check.py`, `heartbeat.py`, `secret_scan.py` |
+| `scripts/` | The checks: `setup.py`, `init_project.py`, `board.py`, `gate.py`, `ticket_lint.py`, `return_check.py`, `heartbeat.py`, `secret_scan.py`, `failure_card.py`, `proof_check.py`, `usage_picture.py` |
+| [factory.plugin.json](factory.plugin.json), [docs/plugin-contract.md](docs/plugin-contract.md) | Plugin manifest and what a host may call |
+| [TRUST.md](TRUST.md) | What Factory reads, writes, and never does — read before Quick start |
 | [adapter/config.example.yaml](adapter/config.example.yaml) | Template for your personal models, accounts and connections |
 | [templates/](templates/) | Templates for plans, tickets, Returns, boards and project documents |
 | [examples/sample-project/](examples/sample-project/) | A small sample project |
@@ -177,4 +177,4 @@ Factory is developed through its own flow: changes are planned as packages, buil
 
 ## Licence
 
-No open-source licence is granted. All rights reserved; private evaluation only, until/unless the owner chooses a licence.
+No open-source licence is granted yet. Licence decision pending - draft text prepared locally, not merged. See also [TRUST.md](TRUST.md).

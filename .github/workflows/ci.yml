@@ -11,12 +11,18 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-2025
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.9", "3.12.10"]
+    runs-on: ${{ matrix.os }}
+    # Only Windows + 3.12.10 is required; the other 5 combos report-only until WP-701.
+    continue-on-error: ${{ matrix.os != 'windows-latest' || matrix.python != '3.12.10' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12.10"
+          python-version: ${{ matrix.python }}
       - run: python scripts/secret_scan.py
       - run: python -m pip install "pytest==9.1.1"
       - run: python -m pytest -q

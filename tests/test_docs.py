@@ -166,9 +166,47 @@ def test_gate_resource_and_single_notes_documented():
 
 def test_readme_licence_honesty():
     text = (ROOT / 'README.md').read_text(encoding='utf-8')
-    assert 'all rights reserved' in text.lower()
-    assert 'no open-source licence is granted' in text.lower()
-    assert 'MIT License' not in text
-    assert 'Apache License' not in text
-    assert 'no license file' not in text.lower()
-    assert 'no licence file' not in text.lower()
+    low = text.lower()
+    assert 'no open-source licence is granted yet' in low
+    assert 'licence decision pending' in low
+    assert 'Licensed under the Apache License' not in text
+    assert '[LICENSE](LICENSE)' not in text
+    assert '[NOTICE](NOTICE)' not in text
+    assert 'assets/readme-hero.jpg' not in text
+
+
+def test_trust_before_quick_start_and_agrees():
+    readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+    trust = (ROOT / 'TRUST.md').read_text(encoding='utf-8')
+    assert readme.index('TRUST.md') < readme.index('## Quick start')
+    low = trust.lower()
+    assert 'never push, merge, rebase, reset' in low
+    assert 'no secrets in tracked files' in low
+    assert 'runs/<job>/' in trust
+    assert 'not proof' in low
+    for token in re.findall(r'`([^`\n]+)`', trust):
+        path = token.replace('\\', '/').rstrip('/')
+        if '<' in path or '*' in path:
+            continue
+        if path.startswith(('scripts/', 'core/', 'docs/', 'templates/',
+                            'adapter/', 'tests/')) or path in (
+                'AGENTS.md', 'README.md', 'TRUST.md', '.gitignore'):
+            assert (ROOT / path).exists(), path
+
+
+def test_licence_notice_not_distributed():
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert '[NOTICE](NOTICE)' not in text
+    assert '[LICENSE](LICENSE)' not in text
+    assert 'Licensed under the Apache License' not in text
+    assert 'licence decision pending' in text.lower()
+
+
+def test_trust_no_network_imports_in_scripts():
+    for banned in ('urllib', 'requests', 'socket', 'http.client',
+                   'ftplib', 'smtplib'):
+        pattern = re.compile(rf'^\s*(import|from)\s+{re.escape(banned)}\b',
+                             re.M)
+        for script in sorted((ROOT / 'scripts').glob('*.py')):
+            assert not pattern.search(
+                script.read_text(encoding='utf-8-sig')), banned

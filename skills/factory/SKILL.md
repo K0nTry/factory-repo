@@ -1,0 +1,39 @@
+---
+name: factory
+description: "Use when starting Factory work in a fresh Muse or OpenCode session: route by role, follow the ticket, and prove done with gates and returns."
+---
+
+# Factory
+
+Load this in a fresh Muse or OpenCode session when starting Factory work.
+
+## Flow
+
+1. Read `core/roles.md`, then only your section in `core/flow.md`.
+2. The ticket is the source of truth. `BOARD.md` is a computed map.
+3. Build only inside the ticket's may-touch list; one commit per task.
+4. Prove the Gate red on the base and green on the head (`scripts/gate.py`).
+5. Hand back a Return with real output; `scripts/return_check.py` must accept it.
+6. On FAIL or BLOCKED, attach a Failure Card (`scripts/failure_card.py`).
+
+## Predispatch usage check
+
+Before dispatching any builder/agent, run `python scripts/usage_picture.py` (real local sources: Claude `~/.claude.json` cachedUsageUtilization; Codex latest session `rate_limits`). It prints percent used (day/5h and week) and reset times, or UNKNOWN.
+
+- At **≥90%** of either window for a paid provider/model: do **not** start a big paid job. Route to a free model, or ask the owner.
+- A small necessary paid call may proceed, with a warning stated to the owner first.
+- UNKNOWN means unreadable: say so honestly; do not invent percentages. Fall back to hit-in-thread (limit error in session) + rotate to another free model within attempts.
+- T3 exposes no usage; `opencode stats` is aggregate-only (no remaining quota, no per-model percent).
+
+## Hard boundaries
+
+- Builders never push, merge, rebase, reset, or touch the default branch.
+- No secrets or personal paths in tracked files.
+- At most 3 attempts per package (1 + 2 retries); one correction before any redesign.
+- Goal confirmation is owner-run only: `python scripts/board.py confirm-goal runs/<job>`. Agents never self-confirm.
+
+## Pointers
+
+- Roles: `core/roles.md`
+- Flow: `core/flow.md`
+- Plugin contract: `docs/plugin-contract.md`
