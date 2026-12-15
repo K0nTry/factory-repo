@@ -1,31 +1,76 @@
+![Factory: a goal goes in on the left, Muse works in the middle, and checked work comes out on the right](assets/readme-hero.jpg)
+
 # Factory
 
-[![CI](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml)
+**You say what you want built. AI agents build it. It counts as done only when the checks pass.**
 
-**Prototype.** Factory is a working prototype for supervised local use, not a production product. Support is Windows-first.
+Factory is for people who do not write code. An AI agent is a program that can do a job for you, such as writing software. Agents sometimes say "done" when the work is not done. Factory does not rely on their word. It tests the work.
 
-**Agents do the work. Checks decide when it is done.**
+> **This is a prototype.** Use it on your own computer and keep an eye on it. Do not use it for clients, money or personal data.
 
-Factory is a rulebook plus a few small checking scripts. It lets your own AI agent apps carry out a software job for someone who does not write code, and it closes each piece of work only on proof. An agent's report is a claim; a passing check is evidence.
-
-Factory runs no AI models itself. Your own agent apps do the work, and Factory's scripts check what they hand back. What exists: roles, tickets, Gates, Returns, Failure Cards, and proof checks (return, scope, red-green and full-suite checks), plus a plugin manifest (`factory.plugin.json`) listing the entrypoints a host may call — see [docs/plugin-contract.md](docs/plugin-contract.md). Job files stay local under `runs/<job>/` and never enter the target project's history. Builders never push, merge, rebase, reset, or touch the default branch. Goal confirmation is owner-run only: an unconfirmed or changed goal blocks dispatch.
-
-- **You, the owner:** give the goal, confirm it, and decide approvals and exceptions. You never read code.
-- **Muse, the supervisor in this setup:** turns your goal into scope, limits and cost, and reports to you in plain words.
-- **The agents:** an Opus architect locks one plan (after your approval), the Ember orchestrator splits and dispatches small tickets, and free builders build them.
-- **Proof:** each piece needs a test that fails before the work and passes after it. Then the whole test suite must pass.
-
-*AI agent reading this? Go to [For AI agents](#for-ai-agents).*
-
-> **Για τον ιδιοκτήτη, στα ελληνικά**
+> **Στα ελληνικά, με λίγα λόγια**
 >
-> - **Τι είναι:** κανόνες και μικροί έλεγχοι που βάζουν AI βοηθούς να κάνουν μια δουλειά λογισμικού για σένα. Κάθε κομμάτι κλείνει μόνο όταν ένας έλεγχος αποδείξει ότι έγινε.
-> - **Εσύ:** λες τον στόχο, τον επιβεβαιώνεις και αποφασίζεις όταν οι κανόνες σταματούν και σε ρωτούν. Κώδικα δεν διαβάζεις.
-> - **Η Muse:** μετατρέπει τον στόχο σε εύρος, όρια και κόστος και σου τα λέει απλά. Το σχέδιο το κλειδώνει ο αρχιτέκτονας Opus με μία κλήση, μόνο αφού το εγκρίνεις· τη δουλειά τη χτίζουν δωρεάν μοντέλα, με συντονιστή τον Ember.
-> - **Απόδειξη:** ένα τεστ αποτυγχάνει πριν τη δουλειά και περνά μετά· στο τέλος περνούν όλα τα τεστ.
-> - **Όριο:** πρωτότυπο για τοπική χρήση με επίβλεψη. Όχι για πελάτες, χρήματα ή προσωπικά δεδομένα.
+> - **Τι κάνει:** λες τι θέλεις να φτιαχτεί. Βοηθοί AI το φτιάχνουν και έλεγχοι δείχνουν αν δουλεύει.
+> - **Εσύ:** δίνεις τον στόχο, τον επιβεβαιώνεις και αποφασίζεις όταν σε ρωτούν. Δεν διαβάζεις κώδικα.
+> - **Η Muse:** είναι η βοηθός AI που μιλά μαζί σου. Δίνει εντολές στους άλλους βοηθούς και σου λέει απλά τι έγινε.
+> - **Κόστος:** το σχέδιο θέλει μία πληρωμένη κλήση AI, μόνο με την έγκρισή σου. Το χτίσιμο γίνεται με δωρεάν μοντέλα AI.
+> - **Πρόσεξε:** είναι πρωτότυπο. Όχι για πελάτες, χρήματα ή προσωπικά δεδομένα.
+
+## What happens
+
+1. **You give a goal.** Say in plain words what you want. Building starts only after you confirm the goal yourself.
+2. **Muse takes charge.** Muse is the AI supervisor and the one you talk to. It sets limits, tells you the expected cost and directs the other agents.
+3. **Opus writes the plan.** Opus is a paid AI model. It is called once for the plan, and only if you approve.
+4. **The agents build.** The plan is cut into small tasks. Ember, the AI coordinator, hands them out to free AI models.
+5. **The checks decide.** Each task has a test that must fail before the work and pass after it. Then all the project's tests must pass.
+
+Each task gets at most 2 tries. If both fail, work on it stops and you decide what happens next.
+
+## What you do
+
+- **You do:** give the goal, confirm it, approve or refuse the paid plan, and answer when Muse needs a decision.
+- **You do not:** read code or carry messages between agents.
+
+## What helps you stay in control
+
+- **Usage check:** looks at how much of your AI allowance is used. At 90% or more, no big paid job should start. If it cannot read the number, it says "unknown".
+- **Watcher:** reports when an agent is waiting for an answer, has finished or is stuck.
+- **Proof summary:** a short page showing what was checked. It is made for sharing, with secrets and personal folder paths removed. Read it before you send it.
+- **Daily note:** saves where the work stands, so the next session can continue from there.
+- **Setup tool:** checks that Factory is ready to run. It can also back up, restore or remove your Factory settings.
+
+## Has it been tested?
+
+- **Automatic tests:** all 204 passed in the last full check, on Windows, macOS and Ubuntu, with two versions of Python on each. Python is the language the checks are written in.
+- **A real job:** Factory built a small habit-tracker demo for its owner. All 7 of the demo's tests passed.
+- **Not proven yet:** that it works on another person's computer.
+
+## Start here
+
+You need a Windows computer, Git and Python (two free tools), T3 Code (the app where the agents work), and at least one AI agent app with your own account. Factory does not include any AI, and your accounts may have their own costs.
+
+1. Read [TRUST.md](TRUST.md). It explains what Factory reads, what it writes and what it never does.
+2. Send this message to your AI agent:
+
+   > Install Factory from https://github.com/K0nTry/factory-repo. Follow docs/install.md step by step. After each step, tell me in plain words what happened.
+
+3. Tell Muse your goal. Confirm it yourself when asked. An agent must never confirm it for you.
+
+Prefer to do it yourself? Use the [install guide in Greek](docs/install.md) or the [Quick start](#quick-start) below.
+
+**Licence:** none has been granted yet. This page does not give permission to copy, change or reuse the code.
+
+*About the picture: it is an illustration. The logos are not a list of tested or included tools. Pi, shown in the picture, is an optional helper for text only and is off by default.*
+
+---
+
+## Technical details
+
+Everything below is for people who want the exact rules. AI agents should go to [For AI agents](#for-ai-agents).
 
 ## How it works
+
+Factory runs no AI models itself. Your own agent apps do the work, and Factory's scripts check what they hand back. What exists: roles, tickets, Gates, Returns, Failure Cards, and proof checks (return, scope, red-green and full-suite checks), plus a plugin manifest (`factory.plugin.json`) listing the entrypoints a host may call — see [docs/plugin-contract.md](docs/plugin-contract.md). Job files stay local under `runs/<job>/` and never enter the target project's history. Builders never push, merge, rebase, reset, or touch the default branch. Goal confirmation is owner-run only: an unconfirmed or changed goal blocks dispatch.
 
 You bring a goal and a project folder. Muse, the supervisor, commands the agents and reports to you in plain words, while the agents work in T3 Code.
 
@@ -62,9 +107,11 @@ The only paid call named here is the architect's one plan call; the orchestrator
 - **Usage guard:** before dispatch, run `scripts/usage_picture.py` with `--guard`. No big paid job at 90% or more of the day/week window; on a hit, rotate to a free model. An unknown reading is stated honestly as UNKNOWN, never treated as clear.
 - **Supervision watcher:** `scripts/supervision_watch.py` reports PENDING-QUESTION, FINISH and STALL (and FAILED/INTERRUPTED) session states.
 - **Daily state:** `scripts/daily_state.py` settle writes the day's note from the job STATE and records the previous thread id for handoff.
-- **Lifecycle:** `scripts/lifecycle.py` discloses dependencies and handles install, update, rollback and uninstall; `scripts/setup.py` is the setup check used in Quick start.
+- **Lifecycle:** `scripts/lifecycle.py` lists dependencies and runs the setup check for install and update, backing up the local config first. Rollback restores that config backup; uninstall removes only the config and its backup. It does not download new versions.
 
 ## How "done" is proven
+
+[![CI](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml/badge.svg)](https://github.com/K0nTry/factory-repo/actions/workflows/ci.yml)
 
 Each package passes four checks, in this order:
 
@@ -142,7 +189,7 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
    python scripts/board.py confirm-goal <target>/runs/<job>
    ```
 
-Lifecycle after setup — dependency disclosure, install, update, rollback and uninstall — is handled by `scripts/lifecycle.py`.
+To list dependencies, re-run setup, or restore or remove your local settings, use `scripts/lifecycle.py`.
 
 Full guide: [docs/install.md](docs/install.md).
 

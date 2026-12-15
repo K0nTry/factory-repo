@@ -172,7 +172,7 @@ def test_readme_licence_honesty():
     assert 'Licensed under the Apache License' not in text
     assert '[LICENSE](LICENSE)' not in text
     assert '[NOTICE](NOTICE)' not in text
-    assert 'assets/readme-hero.jpg' not in text
+    assert 'assets/readme-hero.jpg' in text
 
 
 def test_trust_before_quick_start_and_agrees():
