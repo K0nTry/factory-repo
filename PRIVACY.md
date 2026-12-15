@@ -1,6 +1,6 @@
-# Privacy — DRAFT
+# Privacy
 
-**Status: DRAFT. Not legal advice and not a legal opinion.**
+**Status: v1 policy. Not legal advice and not a legal opinion.**
 
 ## Telemetry in v1: zero code
 
@@ -41,3 +41,5 @@ choose (for example a GitHub issue for support). Factory does not upload it.
 
 Job files under `runs/<job>/` stay local on your machine (git-ignored).
 Nothing in Factory publishes them.
+
+Licence: decision pending (see TRUST.md Licence section).

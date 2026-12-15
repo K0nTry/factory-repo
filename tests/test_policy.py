@@ -7,12 +7,13 @@ BANNED_NETWORK = ('socket', 'urllib', 'requests', 'http.client', 'httpx',
                   'aiohttp', 'ftplib', 'smtplib')
 
 
-def test_privacy_and_support_exist_draft():
+def test_privacy_and_support_final():
     for name in ('PRIVACY.md', 'SUPPORT.md'):
         path = ROOT / name
         assert path.exists(), name
         text = path.read_text(encoding='utf-8')
-        assert 'DRAFT' in text, name
+        assert 'DRAFT' not in text, name
+        assert 'Licence: decision pending (see TRUST.md Licence section).' in text, name
 
 
 def test_privacy_zero_telemetry():

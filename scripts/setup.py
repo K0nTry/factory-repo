@@ -7,11 +7,14 @@ No package installs, nothing outside this folder is touched, no secrets.
 import hashlib
 import importlib.util
 import inspect
+import io
 import shutil
+import subprocess
 import sys
 import tempfile
 import traceback
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -96,14 +99,74 @@ def check_skills(home, problems):
         print("Skills: fable-loop βρέθηκε για Claude και Codex, fable-method βρέθηκε για Claude.")
 
 
+class _CapsysShim:
+    """Minimal capsys: capture sys.stdout/sys.stderr until readouterr()."""
+
+    def __init__(self):
+        self._out = io.StringIO()
+        self._err = io.StringIO()
+        self._old_out = self._old_err = None
+
+    def __enter__(self):
+        self._old_out, self._old_err = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = self._out, self._err
+        return self
+
+    def __exit__(self, *exc):
+        sys.stdout, sys.stderr = self._old_out, self._old_err
+        return False
+
+    def readouterr(self):
+        out, err = self._out.getvalue(), self._err.getvalue()
+        self._out.seek(0)
+        self._out.truncate(0)
+        self._err.seek(0)
+        self._err.truncate(0)
+        return SimpleNamespace(out=out, err=err)
+
+
+class _MonkeyPatchShim:
+    """Minimal monkeypatch: setattr with undo (the form our tests use)."""
+
+    def __init__(self):
+        self._undo = []
+
+    def setattr(self, obj, name, value):
+        self._undo.append((obj, name, getattr(obj, name)))
+        setattr(obj, name, value)
+
+    def undo(self):
+        for obj, name, old in reversed(self._undo):
+            setattr(obj, name, old)
+        self._undo.clear()
+
+
 def call_test(fn):
     """Run one test, supplying the small pytest-style fixtures it may ask for."""
     params = inspect.signature(fn).parameters
+    unknown = set(params) - {"tmp_path", "capsys", "monkeypatch"}
+    if unknown:
+        raise TypeError(f"setup runner cannot supply fixtures: {sorted(unknown)}")
+    kwargs = {}
+    patch = _MonkeyPatchShim()
+    if "monkeypatch" in params:
+        kwargs["monkeypatch"] = patch
+    contexts = []
+    if "capsys" in params:
+        capsys = _CapsysShim()
+        capsys.__enter__()
+        contexts.append(capsys)
+        kwargs["capsys"] = capsys
     if "tmp_path" in params:
-        with tempfile.TemporaryDirectory() as td:
-            fn(Path(td))
-    else:
-        fn()
+        td = tempfile.TemporaryDirectory()
+        contexts.append(td)
+        kwargs["tmp_path"] = Path(td.name)
+    try:
+        fn(**kwargs)
+    finally:
+        patch.undo()
+        for ctx in reversed(contexts):
+            ctx.__exit__(None, None, None)
 
 
 def discover_test_files():
@@ -133,6 +196,17 @@ def run_test_file(test_file, problems):
 
 
 def run_tests(problems):
+    if importlib.util.find_spec("pytest") is not None:
+        print("Τεστ: εκτελούνται με pytest (pip install -r requirements-dev.txt).")
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "tests"],
+            cwd=ROOT, capture_output=True, text=True)
+        tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-5:])
+        print(tail)
+        if proc.returncode != 0:
+            problems.append(f"pytest απέτυχε (exit {proc.returncode}):\n{tail}")
+        return
+    print("Τεστ: το pytest δεν βρέθηκε· εκτελούνται με τον ενσωματωμένο runner (παραμετρικά τεστ ενδέχεται να αποτύχουν).")
     files = discover_test_files()
     passed = total = 0
     for test_file in files:
