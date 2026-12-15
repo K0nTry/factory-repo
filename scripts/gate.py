@@ -12,7 +12,7 @@ def _tail(out):
 
 def run_gate(command, cwd='.', timeout=60):
     try:
-        proc = subprocess.run(command, shell=True, cwd=cwd,
+        proc = subprocess.run(command, shell=isinstance(command, str), cwd=cwd,
                               capture_output=True, text=True, encoding='utf-8',
                               errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired as exc:

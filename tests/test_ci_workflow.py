@@ -24,7 +24,7 @@ def test_ci_workflow():
     assert "pull_request" in text
     assert "main" in text
     assert "3.12.10" in text
-    assert "pytest==9.1.1" in text
+    assert "python -m pip install -r requirements-dev.txt" in text
     assert "secret_scan.py" in text
     version_line = re.search(r"python-version:\s*(.+)", text).group(1).strip()
     assert "latest" not in version_line
@@ -34,7 +34,7 @@ def test_ci_matrix_six_combos():
     text = CI_YML.read_text(encoding="utf-8")
     oses = _matrix_list(text, "os")
     pythons = _matrix_list(text, "python")
-    assert oses == ["windows-latest", "ubuntu-latest", "macos-latest"]
+    assert oses == ["windows-latest", "ubuntu-24.04", "macos-latest"]
     assert pythons == ["3.9", "3.12.10"]
     assert len(oses) * len(pythons) == 6
     assert "runs-on: ${{ matrix.os }}" in text
