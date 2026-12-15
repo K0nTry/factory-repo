@@ -11,9 +11,10 @@
     "setup": "scripts/setup.py",
     "init_project": "scripts/init_project.py",
     "failure_card": "scripts/failure_card.py",
-    "usage_picture": "scripts/usage_picture.py"
+    "usage_picture": "scripts/usage_picture.py",
+    "lifecycle": "scripts/lifecycle.py"
   },
-  "capabilities": ["job_board", "gates", "returns", "failure_cards", "fresh_init", "usage_picture"],
+  "capabilities": ["job_board", "gates", "returns", "failure_cards", "fresh_init", "usage_picture", "lifecycle"],
   "boundaries": {
     "version_control": "no push/merge/rebase/reset by builders",
     "secrets": "none in tracked files",

@@ -29,6 +29,7 @@ def test_every_entrypoint_path_exists():
     assert set(data["entrypoints"]) == {
         "board", "gate", "ticket_lint", "return_check",
         "heartbeat", "setup", "init_project", "failure_card", "usage_picture",
+        "lifecycle",
     }
     for command, path in data["entrypoints"].items():
         assert (ROOT / path).is_file(), f"{command}: missing {path}"
@@ -37,7 +38,7 @@ def test_every_entrypoint_path_exists():
 def test_capabilities_and_boundaries():
     data = _load()
     assert data["capabilities"] == [
-        "job_board", "gates", "returns", "failure_cards", "fresh_init", "usage_picture",
+        "job_board", "gates", "returns", "failure_cards", "fresh_init", "usage_picture", "lifecycle",
     ]
     assert data["boundaries"] == {
         "version_control": "no push/merge/rebase/reset by builders",
