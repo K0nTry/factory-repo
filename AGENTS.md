@@ -22,8 +22,8 @@ Act only from that section.
 - Builders never push, merge, rebase, reset, or touch the default branch.
 - A package closes only with evidence: a Gate that fails before the work and
   passes after it, real command output, and a Return. A claim is not evidence.
-- Hard limits are set before work: at most 3 attempts per package (1 + 2
-  retries), one correction before any redesign, a timeout per package.
+- Hard limits are set before work: at most 2 attempts per package (1 try + 1
+  retry), one correction before any redesign, a timeout per package.
 - One commit per task, only inside the ticket's may-touch list.
 - The ticket is the source of truth; BOARD.md is a computed map. The orchestrator is the sole writer after init; builders never edit BOARD.md.
 - Goal confirmation is owner-run only (`python scripts/board.py confirm-goal runs/<job>`); agents never self-confirm, and unconfirmed or drifted goals refuse board `init --plan`, `plan` and transition to RUNNING.

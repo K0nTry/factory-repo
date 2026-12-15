@@ -52,7 +52,7 @@ def test_roles_judge_external():
 
 def test_rules_hard_limits():
     text = (ROOT / 'core' / 'rules.md').read_text(encoding='utf-8').lower()
-    for phrase in ('3 attempts', 'partial return', 'scope drift',
+    for phrase in ('2 attempts', 'partial return', 'scope drift',
                    'one correction', 'single delivery commit'):
         assert phrase in text, phrase
 
@@ -117,7 +117,7 @@ def test_config_keys():
     assert 'favorites: [free-model-1, free-model-2, free-model-3]' in text
     assert 'paid_only_for: [plan, orchestrator, supervisor, decision, closer-after-stop]' in text
     assert 'judges: designers' in text
-    assert 'max_attempts: 3' in text
+    assert 'max_attempts: 2' in text
 
 
 def test_install_git_clone():

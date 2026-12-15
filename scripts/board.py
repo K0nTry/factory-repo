@@ -882,8 +882,8 @@ def cmd_plan(args):
         if state != 'LINTED':
             wait.append((wave_sort(r), wp, f'split-pending (Ticket {state})'))
             continue
-        if r['attempt'] >= 3:
-            wait.append((wave_sort(r), wp, f"attempt cap reached ({r['attempt']}/3)"))
+        if r['attempt'] >= 2:
+            wait.append((wave_sort(r), wp, f"attempt cap reached ({r['attempt']}/2)"))
             continue
         eligible.append(r)
     eligible.sort(key=lambda r: (wave_sort(r), r['wp']))

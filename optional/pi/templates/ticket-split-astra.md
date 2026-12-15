@@ -97,8 +97,7 @@ claim PASS without the printed output.
 
 STOP CONDITIONS:
 Stop when lint prints PASS. On lint errors, resubmit once with the errors
-fixed; a second failure goes back with the lint errors and a different free
-model; three failures stop the split and go to the supervisor
+fixed; a second failure stops the split and goes to the supervisor
 (`core/flow.md`, Ticket split). Never dispatch a builder, never merge, never
 touch the default branch, never "fix" the plan: a plan problem is a Change
 Request to the supervisor, not a silent edit.

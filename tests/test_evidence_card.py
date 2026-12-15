@@ -12,7 +12,7 @@ def make_return(status="PASS", checks=("- C-01: PASS cmd exit=0",
                                        "- C-02: PASS cmd exit=0",
                                        "- C-03: FAIL cmd exit=1"),
                 files=("scripts/evidence_card.py", "tests/test_evidence_card.py"),
-                notes="looks good", gate_exit="0", attempt="1 of 3"):
+                notes="looks good", gate_exit="0", attempt="1 of 2"):
     lines = [
         "# Return WP-01",
         f"STATUS: {status}",
@@ -47,7 +47,7 @@ def test_pass_card(tmp_path):
     assert "Files changed: 2" in card
     assert "- scripts/evidence_card.py" in card
     assert "- tests/test_evidence_card.py" in card
-    assert "Attempts: 1 of 3" in card
+    assert "Attempts: 1 of 2" in card
     assert "Notes: looks good" in card
     assert ("Redacted for sharing: secrets and personal paths removed. "
             "Verify against the original Return/gate output.") in card

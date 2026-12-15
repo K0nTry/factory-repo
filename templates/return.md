@@ -1,6 +1,6 @@
 # Return WP-xx
 STATUS: PASS|FAIL
-Attempt: <n> of 3
+Attempt: <n> of 2
 Identity: branch=<branch> base=<sha> head=<sha>
 Skills: unlazy=<loaded|missing> ponytail=<lite|missing> gsd=<core|lite>
 Commits:

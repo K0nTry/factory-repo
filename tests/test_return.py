@@ -24,7 +24,7 @@ def make_return(base="1" * 40, head="2" * 40, files=("scripts/return_check.py",)
     lines = [
         "# Return WP-00",
         f"STATUS: {status}",
-        "Attempt: 1 of 3",
+        "Attempt: 1 of 2",
         f"Identity: branch=work/factory-v1 base={base} head={head}",
         "Skills: unlazy=loaded ponytail=lite gsd=core",
         "Commits:",
@@ -64,7 +64,7 @@ def test_repeated_field():
 
 
 def test_empty_field():
-    verdict, reasons = check(TICKET, GOOD.replace("Attempt: 1 of 3", "Attempt:"))
+    verdict, reasons = check(TICKET, GOOD.replace("Attempt: 1 of 2", "Attempt:"))
     assert verdict == "REJECT"
     assert any("Empty" in reason for reason in reasons)
 

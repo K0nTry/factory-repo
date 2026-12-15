@@ -32,7 +32,7 @@ Before dispatching any builder/agent, run `python scripts/usage_picture.py` (rea
 
 - Builders never push, merge, rebase, reset, or touch the default branch.
 - No secrets or personal paths in tracked files.
-- At most 3 attempts per package (1 + 2 retries); one correction before any redesign.
+- At most 2 attempts per package (1 try + 1 retry); one correction before any redesign.
 - Goal confirmation is owner-run only: `python scripts/board.py confirm-goal runs/<job>`. Agents never self-confirm.
 
 ## Pointers

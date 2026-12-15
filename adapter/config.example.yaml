@@ -5,7 +5,7 @@ architect: {cli: claude-code, model: opus-5.5, effort: xhigh, mode: plan, stance
 orchestrator: {cli: codex, model: sol-6.2, skill: fable-loop}
 supervisor: {app: muse, speaks_on: [exception, decision, paid-call, result]}
 builders: {pool: free, skills: [unlazy, ponytail-lite], gsd: probe-first, favorites: [free-model-1, free-model-2, free-model-3]}
-max_attempts: 3
+max_attempts: 2
 paid_only_for: [plan, orchestrator, supervisor, decision, closer-after-stop]
 heartbeat_minutes: 15
 state_max_age_minutes: 30

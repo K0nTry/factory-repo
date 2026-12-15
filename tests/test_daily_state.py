@@ -10,7 +10,7 @@ STATE = """# STATE
 Job: demo
 Updated: 2026-12-15T10:00:00
 Phase: build WP-02
-Attempts: WP-02: 1 of 3
+Attempts: WP-02: 1 of 2
 Next: run tests
 Result: partial progress
 Stop reason: none
@@ -39,7 +39,7 @@ def test_settle_creates_daily_file_unknown_thread(tmp_path, capsys):
     assert '## Settle ' in text
     assert 'Updated: 2026-12-15T10:00:00\n' in text
     assert 'Phase: build WP-02\n' in text
-    assert 'Attempts: WP-02: 1 of 3\n' in text
+    assert 'Attempts: WP-02: 1 of 2\n' in text
     assert 'Previous thread: UNKNOWN\n' in text
     assert 'Next: run tests\n' in text
     assert 'Result: partial progress\n' in text

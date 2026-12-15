@@ -379,7 +379,7 @@ def test_plan_blocked_attempt_cap_and_verify_capacity(tmp_path):
     _ticket(job, 'WP-004', may=('src/d.py',), gate='python gate4.py')
     _init(job)
     assert _run('transition', job, 'WP-001', 'BLOCKED').returncode == 0
-    assert _run('transition', job, 'WP-002', 'TODO', '--attempt', '3').returncode == 0
+    assert _run('transition', job, 'WP-002', 'TODO', '--attempt', '2').returncode == 0
     assert _run('transition', job, 'WP-004', 'RUNNING').returncode == 0
     assert _run('transition', job, 'WP-004', 'VERIFY').returncode == 0
     proc = _run('plan', job, '--slots', '3', '--separate-worktrees',
@@ -387,7 +387,7 @@ def test_plan_blocked_attempt_cap_and_verify_capacity(tmp_path):
     dispatch, wait = _sections(proc.stdout)
     assert dispatch.strip() == '- none'
     assert 'WP-001: blocked' in wait
-    assert 'attempt cap reached (3/3)' in wait
+    assert 'attempt cap reached (2/2)' in wait
     assert 'verify capacity full' in wait
 
 

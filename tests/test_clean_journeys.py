@@ -114,7 +114,7 @@ def _write_return(path, base, head, branch, gate_proc):
     lines = [
         '# Return WP-01',
         'STATUS: PASS',
-        'Attempt: 1 of 3',
+        'Attempt: 1 of 2',
         f'Identity: branch={branch} base={base} head={head}',
         'Skills: unlazy=loaded ponytail=lite gsd=lite',
         'Commits:',
@@ -227,7 +227,7 @@ def test_j3_supervision_and_settle(tmp_path):
         'Decisions: none\n'
         'VERIFIED: none\n'
         'NOT VERIFIED: all\n'
-        'Attempts: WP-01: 1 of 3\n'
+        'Attempts: WP-01: 1 of 2\n'
         'Paid calls used: none\n'
         'Stop reason: none\n'
         'Next: run the gate\n'

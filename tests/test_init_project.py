@@ -129,7 +129,7 @@ def test_check_project_allows_lowercase_prose_tokens(tmp_path):
     design = target / 'docs' / 'DESIGN.md'
     design.write_text(
         design.read_text(encoding='utf-8')
-        + '\nAttempt <n> of 3 in runs/<job>/\n', encoding='utf-8')
+        + '\nAttempt <n> of 2 in runs/<job>/\n', encoding='utf-8')
     proc = _run('check-project', target)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout.strip() == 'OK'

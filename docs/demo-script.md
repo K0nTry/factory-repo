@@ -199,7 +199,7 @@ nothing — you decide if and where to share it."
 @'
 # Return WP-01
 STATUS: PASS
-Attempt: 1 of 3
+Attempt: 1 of 2
 Identity: branch=main base=0000000 head=1111111
 Skills: unlazy=loaded ponytail=lite gsd=lite
 Commits:
@@ -225,7 +225,7 @@ Gate: python -c "import impl; assert impl.VALUE == 2" (exit 0)
 Checks: 1 passed, 0 failed
 Files changed: 1
 - impl.py
-Attempts: 1 of 3
+Attempts: 1 of 2
 Notes: red on base, green on head; log in ~\app.log
 Redacted for sharing: secrets and personal paths removed. Verify against the original Return/gate output.
 ```

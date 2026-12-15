@@ -78,7 +78,7 @@ depends on, may touch, context, tasks, checks, gate, return, and the builder
 rules block word for word. Invent nothing.
 Orchestrator checks with `python scripts/ticket_lint.py` over the job PLAN and
 tickets and compares may-touch and gates to the plan. A failed split is resent
-with the lint errors (two retries, then rotated); three failures go to the supervisor. The splitter creates the initial TODO rows deterministically with `python scripts/board.py init runs/<job> --plan runs/<job>/PLAN.md` (computed Wave/Conflicts; flags cycles, missing May touch, missing Gate); afterwards the orchestrator alone transitions rows. Streaming init/dispatch:
+with the lint errors (one retry, with a rotated model); two failures go to the supervisor. The splitter creates the initial TODO rows deterministically with `python scripts/board.py init runs/<job> --plan runs/<job>/PLAN.md` (computed Wave/Conflicts; flags cycles, missing May touch, missing Gate); afterwards the orchestrator alone transitions rows. Streaming init/dispatch:
 see Streaming split below.
 Done when lint passes and the tickets match the plan.
 
@@ -155,7 +155,7 @@ Done when STATE shows the package accepted with its evidence.
   to base, clean untracked files, increment the attempt, retry with another free model. A provider limit/rotation stays RUNNING with the new Owner (attempt unchanged); BLOCKED only when a decision is needed.
 - Scope drift or a moved default branch: reset the same way, then stop at once
   and hand to the supervisor. The supervisor decides retry or Change Request.
-- 3 attempts failed: stop to the supervisor with the package, the three reasons,
+- 2 attempts failed: stop to the supervisor with the package, the two reasons,
   and a one-line hypothesis. The supervisor may open one Change Request for a
   correction. Further work requires an approved plan and a new package.
   A failed correction returns to the supervisor for a redesign decision.

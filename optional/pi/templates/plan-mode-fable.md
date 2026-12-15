@@ -64,7 +64,7 @@ independent reads. Do not edit files, run builds, run tests, or write tickets.
 Every Gate must be one exact command that fails on the base commit and passes
 after the work. Every Check is one line with an id (C-01, C-02, ...) whose text
 is copied into tickets verbatim. A package with no failing Gate is not
-plannable. Hard limits are fixed before work: at most 3 attempts per package,
+plannable. Hard limits are fixed before work: at most 2 attempts per package,
 one correction before any redesign, one timeout per package (core/rules.md).
 </verification>
 

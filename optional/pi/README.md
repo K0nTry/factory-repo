@@ -69,8 +69,8 @@ python scripts/ticket_lint.py <PLAN> runs/<job>/tickets/ --allow <plan allowed p
 
 PASS is required: milestone, gate and may-touch present, at most 5 tasks, no
 frozen or out-of-milestone path, and every plan check covered with identical
-text. A failed split is resent with the lint errors (two retries, then
-rotated); three failures go to the supervisor. This layer adds no new check
+text. A failed split is resent with the lint errors (one retry, with a
+rotated model); two failures go to the supervisor. This layer adds no new check
 and changes no script.
 
 ## Default off — how to opt in
