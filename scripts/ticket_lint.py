@@ -1,6 +1,60 @@
-﻿"""Mechanical ticket checks T1-T7 subset: coverage, scope, size, gate presence."""
+﻿"""Mechanical ticket checks T1-T7 subset: coverage, scope, size, gate presence.
+
+Dispatch fields (finish step 2/4): every ticket declares Model, Effort,
+Paid (yes/no) and Approval; Paid=yes requires a real Approval value
+(empty, '-', 'none' and 'n/a' never count). Every ticket must also carry
+a Rules block with content.
+"""
 import argparse, re, sys
 from pathlib import Path
+
+EFFORTS = {'low', 'medium', 'high', 'xhigh', 'max'}
+NO_APPROVAL = {'', '-', 'none', 'no', 'not-required', 'n/a', 'na',
+               'not-applicable', 'not applicable'}
+
+
+def ticket_fields(text):
+    fields = {}
+    for key in ('Model', 'Effort', 'Paid', 'Approval'):
+        m = re.search(rf'^{key}:[ \t]*(.+?)[ \t]*$', text, re.M)
+        fields[key] = m.group(1).strip() if m else None
+    return fields
+
+
+def _no_approval(value):
+    v = value.strip().lower() if value else ''
+    return v in NO_APPROVAL or v.startswith('<')
+
+
+def _has_rules(text):
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r'^Rules:\s*(.*)$', line)
+        if m:
+            return bool(m.group(1).strip()) or any(l.strip() for l in lines[i + 1:])
+    return False
+
+
+def dispatch_field_errors(text, require_approval=True):
+    """Missing/invalid Model/Effort/Paid/Approval errors, without name prefix."""
+    f = ticket_fields(text)
+    errors = []
+    if not f['Model'] or f['Model'].startswith('<'):
+        errors.append('missing Model')
+    if not f['Effort']:
+        errors.append('missing Effort')
+    elif f['Effort'].lower() not in EFFORTS:
+        errors.append(f"invalid Effort: {f['Effort']}")
+    if not f['Paid']:
+        errors.append('missing Paid')
+    elif f['Paid'].lower() not in ('yes', 'no'):
+        errors.append(f"invalid Paid: {f['Paid']}")
+    if require_approval and not f['Approval']:
+        errors.append('missing Approval')
+    if (require_approval and (f['Paid'] or '').lower() == 'yes'
+            and _no_approval(f['Approval'])):
+        errors.append('Paid=yes without Approval')
+    return errors
 
 def may_touch(text):
     """Bullets directly under `May touch:`, up to the first non-bullet line."""
@@ -35,6 +89,9 @@ def lint(plan_text, ticket_texts, milestone_paths, frozen):
             errors.append(f'{name}: missing Milestone')
         if 'Gate:' not in text:
             errors.append(f'{name}: missing Gate')
+        if not _has_rules(text):
+            errors.append(f'{name}: missing Rules')
+        errors += [f'{name}: {e}' for e in dispatch_field_errors(text)]
         paths = may_touch(text)
         if not paths:
             errors.append(f'{name}: missing May touch')

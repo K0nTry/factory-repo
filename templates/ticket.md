@@ -4,6 +4,10 @@ Outcome and Checks below are evidence against this Goal; they never replace it.
 Milestone: M1
 Plan rev: <rev from PLAN>
 Difficulty: S
+Model: opencode/muse-ember-1.1-free
+Effort: max
+Paid: no
+Approval: not-required
 Depends on: none
 May touch:
 - path/to/file

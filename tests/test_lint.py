@@ -15,8 +15,12 @@ Run every Check yourself and paste the real command, exit code and output. Anyth
 Write the Return exactly in the Return format — exactly one Notes field, last and never repeated — then stop."""
 
 
-def _ticket(checks='- C-01: one\n', may='- src/a.py\n'):
-    return f'# WP-001\nMilestone: M1\nMay touch:\n{may}Tasks:\n1. do it\nChecks:\n{checks}Gate: python -m pytest -q\n'
+FIELDS = 'Model: opencode/muse-ember-1.1-free\nEffort: max\nPaid: no\nApproval: not-required\n'
+
+
+def _ticket(checks='- C-01: one\n', may='- src/a.py\n', fields=FIELDS, rules=True):
+    suffix = RULES + '\n' if rules is True else ('Rules:\n' if rules == 'empty' else '')
+    return f'# WP-001\nMilestone: M1\n{fields}May touch:\n{may}Tasks:\n1. do it\nChecks:\n{checks}Gate: python -m pytest -q\n{suffix}'
 
 
 def _run(*args):
@@ -93,6 +97,68 @@ def test_utf8(tmp_path):
     proc = _run(plan, tickets, '--allow', 'src/')
     assert proc.returncode == 1
     assert 'δοκιμές/αρχείο.py' in proc.stdout
+
+
+def _fields(model='opencode/muse-ember-1.1-free', effort='max', paid='no',
+            approval='not-required'):
+    lines = []
+    if model is not None:
+        lines.append(f'Model: {model}')
+    if effort is not None:
+        lines.append(f'Effort: {effort}')
+    if paid is not None:
+        lines.append(f'Paid: {paid}')
+    if approval is not None:
+        lines.append(f'Approval: {approval}')
+    return '\n'.join(lines) + '\n' if lines else ''
+
+
+def test_missing_dispatch_fields():
+    for field, kw in (('Model', dict(model=None)), ('Effort', dict(effort=None)),
+                      ('Paid', dict(paid=None)), ('Approval', dict(approval=None))):
+        errs = lint(PLAN_TEXT, {'t.md': _ticket(fields=_fields(**kw))}, [], [])
+        assert f't.md: missing {field}' in errs, (field, errs)
+
+
+def test_invalid_effort_and_paid():
+    errs = lint(PLAN_TEXT, {'t.md': _ticket(fields=_fields(effort='turbo'))}, [], [])
+    assert 't.md: invalid Effort: turbo' in errs
+    errs = lint(PLAN_TEXT, {'t.md': _ticket(fields=_fields(paid='maybe'))}, [], [])
+    assert 't.md: invalid Paid: maybe' in errs
+    errs = lint(PLAN_TEXT, {'t.md': _ticket(fields=_fields(model='<model>'))}, [], [])
+    assert 't.md: missing Model' in errs
+
+
+def test_paid_yes_requires_approval():
+    errs = lint(PLAN_TEXT,
+                {'t.md': _ticket(fields=_fields(paid='yes', approval='not-required'))},
+                [], [])
+    assert 't.md: Paid=yes without Approval' in errs
+    errs = lint('C-01: one\n',
+                {'t.md': _ticket(fields=_fields(paid='yes', approval='owner-2026-12-16'))},
+                [], [])
+    assert errs == []
+
+
+def test_paid_yes_fake_approval_blocked():
+    for approval in ('n/a', 'N/A', 'none', '-', ''):
+        errs = lint(PLAN_TEXT,
+                    {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
+                    [], [])
+        assert 't.md: Paid=yes without Approval' in errs, (approval, errs)
+
+
+def test_missing_rules_block(tmp_path):
+    errs = lint(PLAN_TEXT, {'t.md': _ticket(rules=False)}, [], [])
+    assert 't.md: missing Rules' in errs
+    errs = lint(PLAN_TEXT, {'t.md': _ticket(rules='empty')}, [], [])
+    assert 't.md: missing Rules' in errs
+    plan = _plan(tmp_path)
+    ticket = tmp_path / 'WP-002.md'
+    ticket.write_text(_ticket(rules=False), encoding='utf-8')
+    proc = _run(plan, ticket)
+    assert proc.returncode == 1
+    assert 'missing Rules' in proc.stdout
 
 
 def test_template_lints_clean():

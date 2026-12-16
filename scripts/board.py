@@ -564,6 +564,21 @@ def _refuse_goal(jobdir):
     return err
 
 
+def _predispatch_block(job, wp):
+    # Fail closed: a broken predispatch gate refuses dispatch, never allows it.
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import predispatch
+        decision, reasons, _fields = predispatch.check_and_log(Path(job), wp)
+    except Exception as exc:
+        print(f'PREDISPATCH BLOCK: gate error: {exc}', file=sys.stderr)
+        return True
+    if decision == 'BLOCK':
+        print(f"PREDISPATCH BLOCK: {'; '.join(reasons)}", file=sys.stderr)
+        return True
+    return False
+
+
 def _supervision_lost_line(job, rows):
     # Lost only when RUNNING work outlives the 30m STATE heartbeat: a stale STATE cannot be trusted to be supervising.
     if not any(r['status'] == 'RUNNING' for r in rows):
@@ -953,6 +968,8 @@ def cmd_transition(args):
         return 1
     if target == 'RUNNING' and _refuse_goal(job):
         return 2
+    if target == 'RUNNING' and current != 'RUNNING' and _predispatch_block(job, args.wp):
+        return 3
     if args.attempt is not None:
         row['attempt'] = args.attempt
     elif current == 'VERIFY' and target in ('TODO', 'BLOCKED'):

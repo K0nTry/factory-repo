@@ -1,0 +1,7 @@
+# Cost policy gate (Kostas order 2026-12-16, finish step 2/4).
+# Read by scripts/predispatch.py; board transition to RUNNING refuses on BLOCK.
+paid_requires_approval: true
+max_concurrent_paid: 1
+max_attempts: 2
+usage_guard_block_stops_paid: true
+usage_guard_unknown_stops_paid: true

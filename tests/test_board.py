@@ -34,7 +34,8 @@ def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
             gate_resource=None, checks=None, reads=None, plan_rev=None, goal='goal text'):
     tdir = job / 'tickets'
     tdir.mkdir(parents=True, exist_ok=True)
-    lines = [f'# {wp}', 'Milestone: M1']
+    lines = [f'# {wp}', 'Milestone: M1', 'Model: opencode/muse-ember-1.1-free',
+             'Effort: max', 'Paid: no', 'Approval: not-required']
     if plan_rev is not None:
         lines.append(f'Plan rev: {plan_rev}')
     if goal is not None:
@@ -839,3 +840,19 @@ def test_status_lost_fresh_and_board_unchanged(tmp_path):
     assert proc.returncode == 3, proc.stdout + proc.stderr
     assert '(STATE missing)' in proc.stdout
     assert (job / 'BOARD.md').read_bytes() == before
+
+
+def test_transition_running_refused_on_predispatch_block(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    ticket = job / 'tickets' / 'WP-001.md'
+    ticket.write_text(ticket.read_text(encoding='utf-8').replace(
+        'Paid: no', 'Paid: yes'), encoding='utf-8')
+    proc = _run('transition', job, 'WP-001', 'RUNNING')
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert 'PREDISPATCH BLOCK:' in proc.stderr
+    assert 'Paid=yes without Approval' in proc.stderr
+    assert _rows(job)['WP-001'][1] == 'TODO'
+    log = (job / 'predispatch.log').read_text(encoding='utf-8')
+    assert 'ticket=WP-001' in log and 'decision=BLOCK' in log

@@ -42,6 +42,6 @@ These are outside the job. Naming them prevents a false expectation in the revie
 - No support for strangers: no contributing guide, continuous integration or issue templates
 - No licence choice; that decision belongs to the owner, later
 - No third-party or unknown-provenance skills shipped in the folder; they remain prerequisites that setup checks
-- No cost-tracking code or dashboards, and no automatic dispatcher script
+- No cost-tracking dashboards, and no automatic dispatcher script. Amended 2026-12-16 by Kostas order (finish step 2/4): cost-policy gate code (`cost_policy.yaml` + `scripts/predispatch.py`) is in scope — it records no spend amounts and dispatches nothing by itself, it only refuses dispatch
 - No parallel builders in this job, no internal judge at ship time, no other operating systems, no pinned tooling version
 - No edits to the owner's personal adapter configuration or to any global configuration

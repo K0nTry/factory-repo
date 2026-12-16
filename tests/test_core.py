@@ -8,6 +8,10 @@ from heartbeat import is_stale
 PLAN = "C-01: login works\nC-02: logout works\n"
 GOOD = """# WP-001
 Milestone: M1
+Model: opencode/muse-ember-1.1-free
+Effort: max
+Paid: no
+Approval: not-required
 May touch:
 - src/login.py
 Tasks:
@@ -16,6 +20,8 @@ Checks:
 - C-01: login works
 - C-02: logout works
 Gate: pytest -q
+Rules:
+Never push, merge, rebase, reset, switch branch, or touch main.
 """
 BAD = GOOD.replace('logout works', 'logout maybe').replace('src/login.py', 'src/frozen.py')
 
