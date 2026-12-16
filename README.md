@@ -41,7 +41,7 @@ Each task gets at most 2 tries. If both fail, work on it stops and you decide wh
 
 ## Has it been tested?
 
-- **Automatic tests:** all 204 passed in the last full check, on Windows, macOS and Ubuntu, with two versions of Python on each. Python is the language the checks are written in.
+- **Automatic tests:** all 248 passed in the last full local check, on Windows. Python is the language the checks are written in.
 - **A real job:** Factory built a small habit-tracker demo for its owner. All 7 of the demo's tests passed.
 - **Not proven yet:** that it works on another person's computer.
 
@@ -128,6 +128,18 @@ Limits are set before any work starts:
 
 When a package runs out of attempts, it stops and the decision comes to you. Packages that run in parallel need distinct `Gate resource:` names in the plan; without them, pytest and unittest Gates share one resource and run one at a time.
 
+## Tracking and self-correction
+
+- **Run ledger:** `scripts/run_ledger.py` appends one record per run — claims, proof, bounces and defects. Records are append-only, and builders never write the ledger. See [docs/run-ledger.md](docs/run-ledger.md).
+- **Defect → fence:** a defect is first recorded with where it was introduced and caught, then the smallest reproduction fixture that shows it becomes a mechanical check. Four fences are seeded: `OMITTED_RULES`, `APPROVAL_AMBIGUITY`, `FALSE_CLAIM` and `UNPLUGGED_COMPONENT`. A fence counts as `fenced` only when its fixture blocks and the rest of the suite stays green.
+- **Run report:** `python scripts/run_report.py <ledger.jsonl>` prints the repeat-error rate (the share of defects repeating an earlier one) and the owner-caught count (defects the owner caught), so repeated mistakes stay visible instead of becoming a claim.
+
+## Three speeds
+
+- **Small:** a direct builder route, free models only, for small work.
+- **Medium:** Muse prepares the tickets, then the same checks decide.
+- **Large:** the full line — Pi Fable entry → Claude plan → Pi Astra tickets → Ember orchestrator → GSD builders, each ticket still under the same limits and checks.
+
 ## Proof so far
 
 [docs/evidence.md](docs/evidence.md) summarises the results below. It is a summary, not the raw output.
@@ -136,7 +148,7 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 
 | What was tested | Result |
 |---|---|
-| CI on Windows, macOS and Ubuntu, Python 3.9 and 3.12.10 | 6/6 green on the final commit; 204 tests passing; secret scan clean |
+| CI on Windows, macOS and Ubuntu, Python 3.9 and 3.12.10 | 6/6 green on the final CI commit (204 tests then; secret scan clean); latest local full check: 248 tests passing |
 | Honest success | Small sample: Gate red (exit 1) before the work, green (exit 0) after |
 | Honest failure | Impossible Gate: maximum 2 attempts, then STOP; main branch unchanged |
 | Bad inputs | Rejected |
@@ -158,7 +170,7 @@ When a package runs out of attempts, it stops and the decision comes to you. Pac
 
 ## Quick start
 
-**You need:** Windows, Git, Python 3.9 or newer, T3 Code, and at least one agent app. CI runs Python 3.9 and 3.12.10 on Windows, macOS and Ubuntu — 6/6 green on the final commit, 204 tests passing.
+**You need:** Windows, Git, Python 3.9 or newer, T3 Code, and at least one agent app. CI runs Python 3.9 and 3.12.10 on Windows, macOS and Ubuntu — 6/6 green on the final CI commit (204 tests then); the latest local full check is 248 tests.
 
 1. Clone with Git. Setup refuses a ZIP copy.
 
@@ -217,7 +229,7 @@ Full guide: [docs/install.md](docs/install.md).
 |---|---|
 | [AGENTS.md](AGENTS.md) | Rules for every agent; agents start here |
 | [core/roles.md](core/roles.md), [core/flow.md](core/flow.md), [core/rules.md](core/rules.md) | The rulebook: who does what, in what order, under which rules |
-| `scripts/` | The checks: `setup.py`, `init_project.py`, `board.py`, `gate.py`, `ticket_lint.py`, `return_check.py`, `heartbeat.py`, `secret_scan.py`, `failure_card.py`, `evidence_card.py`, `proof_check.py`, `usage_picture.py`, `supervision_watch.py`, `daily_state.py`, `lifecycle.py` |
+| `scripts/` | The checks: `setup.py`, `init_project.py`, `board.py`, `gate.py`, `ticket_lint.py`, `return_check.py`, `heartbeat.py`, `secret_scan.py`, `failure_card.py`, `evidence_card.py`, `proof_check.py`, `usage_picture.py`, `supervision_watch.py`, `daily_state.py`, `lifecycle.py`, `run_ledger.py`, `run_report.py` |
 | [factory.plugin.json](factory.plugin.json), [docs/plugin-contract.md](docs/plugin-contract.md) | Plugin manifest and what a host may call |
 | [TRUST.md](TRUST.md) | What Factory reads, writes, and never does — read before Quick start |
 | [adapter/config.example.yaml](adapter/config.example.yaml) | Template for your personal models, accounts and connections |
@@ -227,6 +239,7 @@ Full guide: [docs/install.md](docs/install.md).
 | [docs/install.md](docs/install.md) | Full install guide |
 | [docs/reading-map.md](docs/reading-map.md) | Who reads which file |
 | [docs/evidence.md](docs/evidence.md) | Evidence summary |
+| [docs/run-ledger.md](docs/run-ledger.md) | Run ledger, defect log, fences and run report |
 
 ## Contributing
 
