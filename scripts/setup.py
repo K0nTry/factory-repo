@@ -36,6 +36,9 @@ REQUIRED = [
     "core/flow.md",
     "templates/review.md",
     "scripts/return_check.py",
+    "scripts/run_ledger.py",
+    "scripts/run_report.py",
+    "scripts/wiring_check.py",
 ]
 
 

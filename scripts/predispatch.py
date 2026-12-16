@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ticket_lint import dispatch_field_errors, ticket_fields
+from ticket_lint import dispatch_field_errors, rules_errors, ticket_fields
 
 DEFAULT_POLICY = Path(__file__).resolve().parent.parent / 'cost_policy.yaml'
 GUARD_SCRIPT = Path(__file__).resolve().parent / 'usage_picture.py'
@@ -119,6 +119,7 @@ def check(jobdir, wp, policy=None, guard_fn=None):
         field_errors = dispatch_field_errors(
             text, require_approval=bool(policy['paid_requires_approval']))
         reasons += field_errors
+        reasons += rules_errors(text)
     rows = _board_rows(jobdir)
     row = rows.get(wp)
     if row and row['attempt'] >= int(policy['max_attempts']):

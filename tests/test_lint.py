@@ -135,7 +135,7 @@ def test_paid_yes_requires_approval():
                 [], [])
     assert 't.md: Paid=yes without Approval' in errs
     errs = lint('C-01: one\n',
-                {'t.md': _ticket(fields=_fields(paid='yes', approval='owner-2026-12-16'))},
+                {'t.md': _ticket(fields=_fields(paid='yes', approval='approved'))},
                 [], [])
     assert errs == []
 
@@ -146,6 +146,27 @@ def test_paid_yes_fake_approval_blocked():
                     {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
                     [], [])
         assert 't.md: Paid=yes without Approval' in errs, (approval, errs)
+
+
+def test_approval_enum():
+    for approval in ('n/a', 'N/A', 'none', 'pending', '', 'not-required',
+                     'not_required_with_reason', 'owner-2026-12-16'):
+        errs = lint(PLAN_TEXT,
+                    {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
+                    [], [])
+        assert 't.md: Paid=yes without Approval' in errs, (approval, errs)
+    errs = lint(PLAN_TEXT,
+                {'t.md': _ticket(fields=_fields(paid='yes', approval='rejected'))},
+                [], [])
+    assert 't.md: Approval rejected' in errs, errs
+    for approval in ('approved', 'approved: owner-2026-12-16',
+                     'approved owner-2026-12-16',
+                     'not_required_with_reason: owner waived',
+                     'not_required_with_reason-owner waived'):
+        errs = lint('C-01: one\n',
+                    {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
+                    [], [])
+        assert errs == [], (approval, errs)
 
 
 def test_missing_rules_block(tmp_path):

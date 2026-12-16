@@ -35,6 +35,35 @@ def _has_rules(text):
     return False
 
 
+def rules_block(text):
+    """Normalized Rules block: from the '^Rules:' line to EOF, rstrip per
+    line, trailing blank lines removed. None when there is no Rules line."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if re.match(r'^Rules:', line):
+            block = [l.rstrip() for l in lines[i:]]
+            while block and not block[-1].strip():
+                block.pop()
+            return '\n'.join(block)
+    return None
+
+
+def canonical_rules():
+    template = (Path(__file__).resolve().parent.parent / 'templates' / 'ticket.md'
+                ).read_text(encoding='utf-8')
+    return rules_block(template)
+
+
+def rules_errors(text):
+    block = rules_block(text)
+    if block is None:
+        return ['missing Rules']
+    first, *rest = block.splitlines()
+    if not first[len('Rules:'):].strip() and not any(l.strip() for l in rest):
+        return ['missing Rules']
+    return [] if block == canonical_rules() else ['Rules differs from canonical template']
+
+
 def dispatch_field_errors(text, require_approval=True):
     """Missing/invalid Model/Effort/Paid/Approval errors, without name prefix."""
     f = ticket_fields(text)
@@ -51,9 +80,19 @@ def dispatch_field_errors(text, require_approval=True):
         errors.append(f"invalid Paid: {f['Paid']}")
     if require_approval and not f['Approval']:
         errors.append('missing Approval')
-    if (require_approval and (f['Paid'] or '').lower() == 'yes'
-            and _no_approval(f['Approval'])):
-        errors.append('Paid=yes without Approval')
+    if require_approval and (f['Paid'] or '').lower() == 'yes':
+        v = (f['Approval'] or '').strip().lower()
+        approved_rest = v[len('approved'):].strip(' :') if v.startswith('approved') else ''
+        nwr = 'not_required_with_reason'
+        nwr_rest = v[len(nwr):].strip() if v.startswith(nwr) else ''
+        nwr_ok = (nwr_rest[:1] in (':', '-') and bool(nwr_rest[1:].strip()))
+        if v == 'approved' or (v.startswith(('approved:', 'approved '))
+                                and approved_rest):
+            pass
+        elif v == 'rejected' or v.startswith('rejected:'):
+            errors.append('Approval rejected')
+        elif not nwr_ok:
+            errors.append('Paid=yes without Approval')
     return errors
 
 def may_touch(text):

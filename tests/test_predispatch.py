@@ -2,6 +2,7 @@ import subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 import predispatch
+from ticket_lint import canonical_rules
 
 ROOT = Path(__file__).resolve().parent.parent
 PREDISPATCH = ROOT / 'scripts' / 'predispatch.py'
@@ -10,12 +11,14 @@ BOARD_HEADER = ('| WP | Status | Wave | Depends on | Conflicts with | Owner |'
 
 
 def _ticket(job, wp, paid='no', approval='not-required', model='opencode/muse-ember-1.1-free',
-            effort='max'):
+            effort='max', rules=None):
     tdir = job / 'tickets'
     tdir.mkdir(parents=True, exist_ok=True)
+    block = canonical_rules() if rules is None else rules
+    suffix = f'{block}\n' if block else ''
     (tdir / f'{wp}.md').write_text(
         f'# {wp}\nMilestone: M1\nModel: {model}\nEffort: {effort}\n'
-        f'Paid: {paid}\nApproval: {approval}\n', encoding='utf-8')
+        f'Paid: {paid}\nApproval: {approval}\n{suffix}', encoding='utf-8')
 
 
 def _board(job, rows):
@@ -68,7 +71,7 @@ def test_paid_fake_approval_block_no_guard_call(tmp_path):
 
 def test_paid_usage_block_and_unknown_block(tmp_path):
     job = tmp_path / 'job'
-    _ticket(job, 'WP-001', paid='yes', approval='owner-2026-12-16')
+    _ticket(job, 'WP-001', paid='yes', approval='approved')
     _board(job, [('WP-001', 'TODO', 0)])
     decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=lambda: 3)
     assert decision == 'BLOCK' and 'usage guard BLOCK' in reasons
@@ -80,8 +83,8 @@ def test_paid_usage_block_and_unknown_block(tmp_path):
 
 def test_second_concurrent_paid_block(tmp_path):
     job = tmp_path / 'job'
-    _ticket(job, 'WP-001', paid='yes', approval='owner-2026-12-16')
-    _ticket(job, 'WP-002', paid='yes', approval='owner-2026-12-16')
+    _ticket(job, 'WP-001', paid='yes', approval='approved')
+    _ticket(job, 'WP-002', paid='yes', approval='approved')
     _board(job, [('WP-001', 'RUNNING', 0), ('WP-002', 'TODO', 0)])
     decision, reasons, _f = predispatch.check(job, 'WP-002', guard_fn=lambda: 0)
     assert decision == 'BLOCK'
@@ -131,3 +134,36 @@ def test_cli_exit_codes(tmp_path):
     assert proc.returncode == 3
     assert proc.stdout.startswith('BLOCK WP-001:')
     assert 'Paid=yes without Approval' in proc.stdout
+
+
+def test_missing_rules_block_and_cli_exit_3(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', rules='')
+    _board(job, [('WP-001', 'TODO', 0)])
+    decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=lambda: 0)
+    assert decision == 'BLOCK' and 'missing Rules' in reasons
+    proc = subprocess.run([sys.executable, str(PREDISPATCH), str(job), 'WP-001'],
+                          capture_output=True, text=True, encoding='utf-8',
+                          errors='replace')
+    assert proc.returncode == 3
+    assert proc.stdout.startswith('BLOCK WP-001:')
+    assert 'missing Rules' in proc.stdout
+
+
+def test_altered_rules_block(tmp_path):
+    job = tmp_path / 'job'
+    altered = canonical_rules().replace('level lite', 'level full', 1)
+    assert altered != canonical_rules()
+    _ticket(job, 'WP-001', rules=altered)
+    _board(job, [('WP-001', 'TODO', 0)])
+    decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=lambda: 0)
+    assert decision == 'BLOCK'
+    assert 'Rules differs from canonical template' in reasons
+
+
+def test_canonical_rules_allow(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _board(job, [('WP-001', 'TODO', 0)])
+    decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=lambda: 0)
+    assert decision == 'ALLOW' and reasons == []

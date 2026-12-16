@@ -54,6 +54,8 @@ def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
     if reads is not None:
         lines.append('Reads:')
         lines += [f'- {r}' for r in reads]
+    _rules = (ROOT / 'templates' / 'ticket.md').read_text(encoding='utf-8')
+    lines += _rules[_rules.index('\nRules:') + 1:].splitlines()
     (tdir / f'{wp}.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     _TICKET_SPECS[(str(job), wp)] = dict(
         wp=wp, deps=deps, may=tuple(may), gate=gate, gate_resource=gate_resource,

@@ -24,7 +24,7 @@ def _fields(text):
     return found, values
 
 
-def check(ticket_text, return_text, actual_files=None):
+def check(ticket_text, return_text, actual_files=None, base_dir=None):
     """Return (verdict, reasons) for one Return against its ticket."""
     reasons = []
     found, values = _fields(return_text)
@@ -62,6 +62,11 @@ def check(ticket_text, return_text, actual_files=None):
         actual = set(actual_files)
         reasons.append("FILES: actual files differ: "
                        f"missing={sorted(files - actual)} extra={sorted(actual - files)}")
+    if base_dir is not None:
+        base = Path(base_dir)
+        for path in sorted(files):
+            if not (base / path).exists():
+                reasons.append(f"FALSE_CLAIM: claimed file does not exist: {path}")
     if reasons:
         return "REJECT", reasons
     if status == "FAIL":
@@ -108,6 +113,7 @@ def main(argv=None):
     parser.add_argument("ticket")
     parser.add_argument("return_file")
     parser.add_argument("--repo", help="compute actual files from Identity base/head in this git repo")
+    parser.add_argument("--base-dir", help="claimed Files must exist under this dir (default: --repo)")
     args = parser.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -123,7 +129,8 @@ def main(argv=None):
             print("REJECT")
             print(f"GIT: {error}")
             return 1
-    verdict, reasons = check(ticket, report, actual)
+    verdict, reasons = check(ticket, report, actual,
+                             base_dir=args.base_dir or args.repo)
     print(verdict)
     for reason in reasons:
         print(reason)

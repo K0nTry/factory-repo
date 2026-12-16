@@ -143,6 +143,23 @@ def test_incomplete_check():
     assert any("Incomplete" in reason for reason in reasons)
 
 
+def test_false_claim_missing_file(tmp_path):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "return_check.py").write_text("# real\n", encoding="utf-8")
+    ticket = TICKET.replace("- tests/test_return.py\n",
+                            "- tests/test_return.py\n- scripts/never_written.py\n")
+    claimed = make_return(files=("scripts/return_check.py", "scripts/never_written.py"))
+    verdict, reasons = check(ticket, claimed, base_dir=tmp_path)
+    assert verdict == "REJECT"
+    assert any("FALSE_CLAIM: claimed file does not exist: scripts/never_written.py" in r
+               for r in reasons), reasons
+    # Without base_dir the claim is not existence-checked (backward compat).
+    assert check(ticket, claimed) == ("ACCEPT", [])
+    verdict, reasons = check(ticket, make_return(), base_dir=tmp_path)
+    assert (verdict, reasons) == ("ACCEPT", [])
+
+
 def test_identity_revisions_not_from_notes(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
