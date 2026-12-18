@@ -11,6 +11,7 @@ from pathlib import Path
 EFFORTS = {'low', 'medium', 'high', 'xhigh', 'max', 'thinking'}
 NO_APPROVAL = {'', '-', 'none', 'no', 'not-required', 'n/a', 'na',
                'not-applicable', 'not applicable'}
+NON_BUILDER_LANES = ('text', 'ticket', 'delivery-test')
 
 
 def ticket_fields(text):
@@ -48,8 +49,11 @@ def rules_block(text):
     return None
 
 
-def canonical_rules():
-    template = (Path(__file__).resolve().parent.parent / 'templates' / 'ticket.md'
+def canonical_rules(lane=None):
+    name = ('ticket-text.md'
+            if lane and str(lane).strip().lower() in NON_BUILDER_LANES
+            else 'ticket.md')
+    template = (Path(__file__).resolve().parent.parent / 'templates' / name
                 ).read_text(encoding='utf-8')
     return rules_block(template)
 
@@ -61,7 +65,8 @@ def rules_errors(text):
     first, *rest = block.splitlines()
     if not first[len('Rules:'):].strip() and not any(l.strip() for l in rest):
         return ['missing Rules']
-    return [] if block == canonical_rules() else ['Rules differs from canonical template']
+    return [] if block == canonical_rules(ticket_fields(text)['Lane']) else [
+        'Rules differs from canonical template']
 
 
 def dispatch_field_errors(text, require_approval=True):
