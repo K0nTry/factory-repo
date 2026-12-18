@@ -9,7 +9,7 @@ Load this in a fresh Muse or OpenCode session when starting Factory work.
 
 ## Flow
 
-1. Read `core/roles.md`, then only your section in `core/flow.md`.
+1. Read `docs/access.md` first, then `docs/muse.md`, then `core/roles.md`, then only your section in `core/flow.md`.
 2. The ticket is the source of truth. `BOARD.md` is a computed map.
 3. Build only inside the ticket's may-touch list; one commit per task.
 4. Prove the Gate red on the base and green on the head (`scripts/gate.py`).

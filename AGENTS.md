@@ -25,6 +25,7 @@ Act only from that section.
 - Hard limits are set before work: at most 2 attempts per package (1 try + 1
   retry), one correction before any redesign, a timeout per package.
 - One commit per task, only inside the ticket's may-touch list.
+- A failure not in `docs/failure-map.md`: stop to Muse; no improvised fix
 - The ticket is the source of truth; BOARD.md is a computed map. The orchestrator is the sole writer after init; builders never edit BOARD.md.
 - Muse records owner words verbatim in GOAL-REQUEST.md + INTENT.md + PLAN goal lines and runs `python scripts/board.py confirm-goal runs/<job>`; nobody below Muse runs it; owner never runs machinery. Unconfirmed or drifted goals refuse board `init --plan`, `plan` and transition to RUNNING.
 
