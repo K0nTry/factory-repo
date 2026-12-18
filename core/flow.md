@@ -75,8 +75,8 @@ Done when every package in the plan is accepted or stopped with a reason.
 
 Free model, its own thread. Input: PLAN and `templates/ticket.md`. Output: one
 ticket per package, copying the plan verbatim: title, milestone, difficulty,
-depends on, may touch, context, tasks, checks, gate, return, and the builder
-rules block word for word. Invent nothing.
+depends on, may touch, context, tasks, checks, gate, return, builder rules block.
+Invent nothing. Lane text/ticket/delivery-test: non-builder block from `templates/ticket-text.md`; Pi only non-builder; orchestrator rejects a non-builder lane whose HEAD or git status changed.
 Orchestrator checks with `python scripts/ticket_lint.py` over the job PLAN and
 tickets and compares may-touch and gates to the plan. A failed split is resent
 with the lint errors (one retry, with a rotated model); two failures go to the supervisor. The splitter creates the initial TODO rows deterministically with `python scripts/board.py init runs/<job> --plan runs/<job>/PLAN.md` (computed Wave/Conflicts; flags cycles, missing May touch, missing Gate); afterwards the orchestrator alone transitions rows. Streaming init/dispatch:

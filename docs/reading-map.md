@@ -3,11 +3,13 @@
 Who reads what, and nothing else. A role reads further only when its entry
 below says so; chat history is never a source.
 
+Muse confirms the goal from the owner's verbatim words; agents below Muse must not self-confirm.
+
 | Role | Reads |
 |---|---|
 | Muse supervisor | GOAL, ROADMAP, project STATE, job STATE, BOARD summary |
 | Architect | GOAL, DESIGN, DECISIONS, current milestone (ROADMAP marker) |
-| Pi (optional splitter) | locked PLAN + listed DESIGN sections only (Reads-listed) |
+| Pi (core text station) | locked PLAN + listed DESIGN sections only (Reads-listed) |
 | Orchestrator | BOARD, STATE, script output headers, ticket headers |
 | Builder | ticket + May-touch files only — conflict with anything else -> NEEDS-DECISION (exact token, stop, do not improvise) |
 | Verifier | checks, gate output, return, evidence, diff |

@@ -1,17 +1,16 @@
-# optional/pi — Pi prompt-template layer (default OFF)
+# optional/pi — Pi core text station (default OFF)
 
-An optional prompt layer for the Pi step the factory roadmap keeps separate:
-Pi / Step 5 writes the tickets, instead of the default free-model split. This
-folder holds prompt templates only. Nothing in `core/`, `scripts/`, or
-`adapter/` references it, and no setup or friend flow reads it — the layer is
-off by default and stays inert until a human opts in.
+Pi is the core text station for ticket splitting: Pi / Step 5 writes the
+tickets, instead of the default free-model split. This folder holds prompt
+templates only. Nothing in `core/`, `scripts/`, or `adapter/` references it,
+and no setup or friend flow reads it — the layer is off by default and stays
+inert until a human opts in.
 
 ## The locked flow
 
 1. Muse states the goal (one plain paragraph, `templates/SPEC.md`).
-2. The goal goes into the plan-mode template below, used in Claude Code plan
-   mode.
-3. Claude Code returns the locked PLAN in the exact format of
+2. The architect station drives the plan-mode template below.
+3. The architect station returns the locked PLAN in the exact format of
    `templates/PLAN.md`.
 4. Pi / Step 5 writes one ticket per package with the ticket-split template
    below, in the exact format of `templates/ticket.md`.
@@ -24,11 +23,9 @@ off by default and stays inert until a human opts in.
 6. Only after the check passes does the orchestrator dispatch builders, and
    the normal flow (`core/flow.md`) runs unchanged.
 
-Pi never plans and never dispatches; Claude Code never writes tickets.
+Pi is a non-builder text lane: it never plans, builds or dispatches; the architect station never writes tickets; the orchestrator checks and dispatches, and rejects a Pi lane whose HEAD or git status changed.
 
-Goal rule: Pi copies each WP Goal verbatim from the locked PLAN into the ticket Goal field and never invents or rewrites it; retries/rotation carry the same Goal, only state/attempt/correction notes change.
-
-Goal rule: Pi copies each WP Goal verbatim from the locked PLAN into the ticket Goal field and never invents or rewrites it; retries/rotation carry the same Goal, only state/attempt/correction notes change.
+Goal rule: Muse confirms the goal from the owner's verbatim words; agents below Muse must not self-confirm. Pi copies each WP Goal verbatim from the locked PLAN into the ticket Goal field and never invents or rewrites it; retries/rotation carry the same Goal, only state/attempt/correction notes change.
 
 Streaming split (optional, same rules for the default split): as the optional
 splitter, Pi splits the next ticket from the locked PLAN plus only the DESIGN
@@ -70,8 +67,7 @@ python scripts/ticket_lint.py <PLAN> runs/<job>/tickets/ --allow <plan allowed p
 PASS is required: milestone, gate and may-touch present, at most 5 tasks, no
 frozen or out-of-milestone path, and every plan check covered with identical
 text. A failed split is resent with the lint errors (one retry, with a
-rotated model); two failures go to the supervisor. This layer adds no new check
-and changes no script.
+rotated model); two failures go to the supervisor. This layer adds no new check.
 
 ## Default off — how to opt in
 
