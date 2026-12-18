@@ -1,4 +1,7 @@
-"""Work-package board: init/reconcile/plan/transition over <jobdir>/BOARD.md."""
+"""Work-package board: init/reconcile/plan/transition over <jobdir>/BOARD.md.
+
+confirm-goal: Muse records goal confirmation from the owner's verbatim words.
+"""
 import argparse, hashlib, re, sys
 from datetime import datetime, timezone
 from itertools import combinations
@@ -615,9 +618,10 @@ def cmd_confirm_goal(args):
     digest = compute_goal_hash(job)
     hash_line = f'Goal confirmed hash: {digest}'
     at_line = f'Goal confirmed at: {now_iso()}'
+    by_line = 'Goal confirmed by: muse'
     state = job / 'STATE.md'
     if state.is_file():
-        out, seen_hash, seen_at = [], False, False
+        out, seen_hash, seen_at, seen_by = [], False, False, False
         for line in state.read_text(encoding='utf-8', errors='replace').splitlines():
             stripped = line.strip()
             if stripped.startswith('Goal confirmed hash:'):
@@ -630,14 +634,21 @@ def cmd_confirm_goal(args):
                     out.append(at_line)
                     seen_at = True
                 continue
+            if stripped.startswith('Goal confirmed by:'):
+                if not seen_by:
+                    out.append(by_line)
+                    seen_by = True
+                continue
             out.append(line)
         if not seen_hash:
             out.append(hash_line)
         if not seen_at:
             out.append(at_line)
+        if not seen_by:
+            out.append(by_line)
         state.write_text('\n'.join(out) + '\n', encoding='utf-8')
     else:
-        state.write_text(f'# STATE\n{hash_line}\n{at_line}\n', encoding='utf-8')
+        state.write_text(f'# STATE\n{hash_line}\n{at_line}\n{by_line}\n', encoding='utf-8')
     print(f'GOAL CONFIRMED {digest[:12]}')
     return 0
 
@@ -1010,7 +1021,8 @@ def main(argv=None):
     p.add_argument('--slots', type=int, required=True)
     p.add_argument('--verify-slots', type=int, default=None)
     p.add_argument('--separate-worktrees', action='store_true')
-    p = sub.add_parser('confirm-goal')
+    p = sub.add_parser('confirm-goal',
+                       help="Muse records goal confirmation from the owner's verbatim words")
     p.add_argument('jobdir')
     p = sub.add_parser('status')
     p.add_argument('jobdir')
