@@ -432,3 +432,26 @@ def test_mislabeled_active_paid_model_counts_toward_limit(tmp_path):
     _board(tmp_path, [('WP-001', 'RUNNING', 0), ('WP-002', 'TODO', 0)])
     decision, reasons, _ = predispatch.check(tmp_path, 'WP-002', guard_fn=lambda: 0)
     assert (decision, reasons) == ('BLOCK', ['max_concurrent_paid reached (1/1)'])
+
+
+def test_owner_free_models_listed_is_free_without_guard(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', model='nvidia/qwen/qwen4-35b-a3b', paid='no')
+    _board(job, [('WP-001', 'TODO', 0)])
+    calls = []
+    decision, reasons, _f = predispatch.check_and_log(
+        job, 'WP-001', guard_fn=_guard(3, calls))
+    assert (decision, reasons, calls) == ('ALLOW', [], [])
+    line = (job / 'predispatch.log').read_text(encoding='utf-8').splitlines()[-1]
+    assert 'paid=no' in line and 'decision=ALLOW' in line
+
+
+def test_unknown_paid_model_without_free_suffix_blocks(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', model='vendor/custom-model', paid='no')
+    _board(job, [('WP-001', 'TODO', 0)])
+    calls = []
+    decision, reasons, _f = predispatch.check(
+        job, 'WP-001', guard_fn=_guard(0, calls))
+    assert decision == 'BLOCK'
+    assert 'Paid=no disagrees with paid Model' in reasons

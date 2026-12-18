@@ -24,6 +24,7 @@ INTENT_SECTIONS = ('Owner words', 'Goal', 'Bar', 'Must not change', 'Speed and c
 DEFAULTS = {
     'single_lane_models': [],
     'forbidden_builder_harnesses': [],
+    'free_models': [],
     'max_concurrent_paid': 1,
     'max_attempts': 2,
     'usage_guard_block_stops_paid': True,
@@ -41,7 +42,7 @@ def load_policy(path=None):
             continue
         key, raw = m.groups()
         if isinstance(DEFAULTS.get(key), list):
-            if not re.fullmatch(r'\[\s*(?:[\w.-]+\s*(?:,\s*[\w.-]+\s*)*)?\]', raw):
+            if not re.fullmatch(r'\[\s*(?:[\w./-]+\s*(?:,\s*[\w./-]+\s*)*)?\]', raw):
                 raise ValueError(f'{key} must be an inline list of names')
             value = [name.strip().lower() for name in raw[1:-1].split(',') if name.strip()]
         elif raw == 'true':
@@ -98,8 +99,13 @@ def _active_ticket_fields(jobdir, rows, exclude_wp):
             yield ticket_fields(text)
 
 
-def _is_paid(model):
-    return bool(model) and not model.lower().endswith(('-free', ':free'))
+def _is_paid(model, free_models=()):
+    if not model:
+        return False
+    name = model.lower()
+    if name in {str(m).strip().lower() for m in (free_models or ())}:
+        return False
+    return not name.endswith(('-free', ':free'))
 
 
 def _run_guard():
@@ -176,13 +182,15 @@ def check(jobdir, wp, policy=None, guard_fn=None):
     row = rows.get(wp)
     if row and row['attempt'] >= int(policy['max_attempts']):
         reasons.append(f"attempt cap reached ({row['attempt']}/{policy['max_attempts']})")
-    paid = _is_paid(fields['Model'])
+    free_models = policy.get('free_models', ())
+    paid = _is_paid(fields['Model'], free_models)
     declared_paid = (fields['Paid'] or '').lower()
     if fields['Model'] and declared_paid in ('yes', 'no') and paid != (declared_paid == 'yes'):
         reasons.append(f'Paid={declared_paid} disagrees with {"paid" if paid else "free"} Model')
     # A paid model's false free declaration still goes through the usage guard.
     if paid and (not field_errors or declared_paid == 'no'):
-        running = sum(_is_paid(active['Model']) for active in active_fields)
+        running = sum(_is_paid(active['Model'], free_models)
+                      for active in active_fields)
         if running >= int(policy['max_concurrent_paid']):
             reasons.append(
                 f"max_concurrent_paid reached ({running}/{policy['max_concurrent_paid']})")
@@ -198,11 +206,11 @@ def check(jobdir, wp, policy=None, guard_fn=None):
     return ('BLOCK' if reasons else 'ALLOW'), reasons, fields
 
 
-def _append_log(log_path, wp, fields, decision, reasons):
+def _append_log(log_path, wp, fields, decision, reasons, free_models=()):
     clean = lambda v: str(v).replace('|', '/').replace('\n', ' ').strip() or '-'
     stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     model = fields['Model']
-    paid = ('yes' if _is_paid(model) else 'no') if model else '-'
+    paid = ('yes' if _is_paid(model, free_models) else 'no') if model else '-'
     line = (f"{stamp} ticket={clean(wp)} model={clean(model or '-')}"
             f" paid={paid} decision={decision}"
             f" reasons={clean('; '.join(reasons) or '-')}\n")
@@ -210,11 +218,19 @@ def _append_log(log_path, wp, fields, decision, reasons):
         fh.write(line)
 
 
+def _policy_free_models(policy=None):
+    try:
+        loaded = policy if isinstance(policy, dict) else load_policy(policy)
+    except Exception:
+        loaded = DEFAULTS
+    return loaded.get('free_models', ())
+
+
 def check_and_log(jobdir, wp, policy=None, guard_fn=None, log_path=None):
     decision, reasons, fields = check(jobdir, wp, policy=policy, guard_fn=guard_fn)
     target = Path(log_path) if log_path else Path(jobdir) / 'predispatch.log'
     try:
-        _append_log(target, wp, fields, decision, reasons)
+        _append_log(target, wp, fields, decision, reasons, _policy_free_models(policy))
     except Exception:
         pass
     return decision, reasons, fields
