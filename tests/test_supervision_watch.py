@@ -398,3 +398,41 @@ def test_readback_rejects_another_threads_evidence(lane_readback, capsys):
     captured = capsys.readouterr()
     assert captured.out == ''
     assert 'observer evidence thread does not match --thread' in captured.err
+
+
+def _append_ticket_lines(args, *lines):
+    ticket = Path(args[args.index('--ticket') + 1])
+    ticket.write_text(ticket.read_text(encoding='utf-8') + ''.join(f'{line}\n' for line in lines),
+                      encoding='utf-8')
+    return args
+
+
+@pytest.mark.parametrize('key', ['role', 'lane'])
+def test_readback_role_match(lane_readback, capsys, key):
+    args = _append_ticket_lines(lane_readback(**{key: 'builder'}), 'Lane: builder')
+    assert main(args + ['--enforce']) == 0
+    assert capsys.readouterr().out == 'LANE_READBACK MATCH\nPAID_FREE paid\n'
+
+
+def test_readback_role_mismatch(lane_readback, capsys):
+    args = _append_ticket_lines(lane_readback(role='reviewer'), 'Lane: builder')
+    assert main(args + ['--enforce']) == 1
+    captured = capsys.readouterr()
+    assert captured.out == 'LANE_READBACK MISMATCH\nPAID_FREE paid\n'
+    assert captured.err == 'DEFECT LANE_MISMATCH fields=role\n'
+
+
+def test_readback_permission_mismatch(lane_readback, capsys):
+    args = _append_ticket_lines(lane_readback(runtimeMode='read-only'), 'Permission: full-access')
+    assert main(args + ['--enforce']) == 1
+    captured = capsys.readouterr()
+    assert captured.out == 'LANE_READBACK MISMATCH\nPAID_FREE paid\n'
+    assert captured.err == 'DEFECT LANE_MISMATCH fields=permission\n'
+
+
+def test_readback_declared_lane_missing_role_unknown(lane_readback, capsys):
+    args = _append_ticket_lines(lane_readback(), 'Lane: builder')
+    assert main(args + ['--enforce']) == 1
+    captured = capsys.readouterr()
+    assert 'LANE_READBACK UNKNOWN' in captured.out
+    assert captured.err == 'DEFECT LANE_UNKNOWN fields=role\n'
