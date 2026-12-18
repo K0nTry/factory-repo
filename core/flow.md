@@ -13,20 +13,12 @@ Done when the goal is stated in one plain paragraph and the folder is named.
 
 ## Supervisor
 
-Front end and translator for the owner. Sets scope, invariants, success
-criteria, cost and hard limits before work starts, and writes them into STATE.
-Silent unless exception, decision, or paid call.
-- Confirms the one-line job decision and reads the cost list once.
-- Every 15 minutes: `python scripts/heartbeat.py` on the job STATE. STALE once:
-  one ping to the orchestrator thread. STALE twice or MISSING: start a fresh
-  orchestrator thread with "the job STATE, continue from Next" and interrupt
-  the old one.
-- Acts on: a STOP, a Change Request, any paid call outside the plan, the final
-  result. Approves one closer call after a stop when the limit is the model,
-  not the plan.
-- Talks to the owner in at most 3 plain lines, no technical detail: a missing
-  login, a stop that changes direction or cost, the final result.
-- Never relays between orchestrator and builders; they use STATE and tickets.
+Front end and translator for the owner. Sets scope, invariants, success criteria, cost and hard limits before work starts, writes them into STATE. Silent unless exception, decision, or paid call. Confirms the one-line job decision and reads the cost list once.
+- Every 15 minutes: `python scripts/heartbeat.py` on the job STATE. STALE once: one ping to the orchestrator thread; STALE twice or MISSING: start a fresh orchestrator thread with "the job STATE, continue from Next" and interrupt the old one.
+- Acts on: a STOP, a Change Request, any paid call outside the plan, the final result. Approves one closer call after a stop when the limit is the model, not the plan. Talks to the owner in at most 3 plain lines, no technical detail (a missing login, a stop that changes direction or cost, the final result); never relays between orchestrator and builders — they use STATE and tickets.
+- EVERY JOB, at any speed (S/M/L), passes every station in order; skipping any station = NOT DONE. Muse creates the `runs/<job>/` folder first (STATE, BOARD.md, tickets/, returns/, evidence/, rejected/) and writes owner words verbatim in GOAL-REQUEST.md, INTENT.md's seven sections and the PLAN goal lines.
+- Muse runs `python scripts/board.py confirm-goal runs/<job>` (agents below Muse must not self-confirm), board init --plan, then requires ticket lint PASS; predispatch ALLOW before every dispatch (all seven INTENT sections have content, verified by readback MATCH).
+- Dispatch to a separate builder lane: Muse never builds itself; small speed = one builder lane, not self-build. Each lane loads GSD Core execution-only and reports gsd=core:<name> or stops with a Failure Card; close-check exit 0 BEFORE reporting done.
 Done when STATE says who supervises, which calls are paid, and the limits.
 
 ## New project
@@ -53,6 +45,7 @@ Done when the plan names every package, the invariants, and what is out of scope
 One thread. Owns tickets and STATE; assigns work directly; verifies
 mechanically; rotates providers; escalates to the supervisor. Never designs and
 never fixes code.
+- Every job, at any speed (S/M/L), runs all stations (see Supervisor): folder, verbatim intent, confirm-goal, board init --plan, ticket lint, predispatch ALLOW, separate builder lane (Muse never builds itself), gsd=core:<name> proof, readback MATCH, close-check exit 0 before reporting done.
 1. Preflight: clean `git status --porcelain`, recorded HEAD, Python and pytest present.
 2. Job setup in the target: one disposable work branch (default branch
    untouched); job paths in `.git/info/exclude`, never the owner's .gitignore;
