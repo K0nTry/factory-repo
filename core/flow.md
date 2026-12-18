@@ -57,13 +57,13 @@ never fixes code.
 2. Job setup in the target: one disposable work branch (default branch
    untouched); job paths in `.git/info/exclude`, never the owner's .gitignore;
    `runs/<job>/` with the plan, STATE, BOARD.md, tickets/, returns/, evidence/, rejected/;
-   GSD Core installed locally, home redirected inside the repo, never global:
+   GSD Core execution-only, installed locally in the worktree before dispatch, home redirected inside the repo, never global:
    `npx -y @opengsd/gsd-core@latest --opencode --local --no-legacy-cleanup`
    with `GSD_HOME` set to the repo's local folder and no `--global`.
 3. Before and after that install: `%USERPROFILE%\.gsd` absent, a SHA-256
    listing of the personal OpenCode config unchanged, `git status --porcelain`
-   empty. Any failure: delete the local GSD folders, run the job as GSD-lite,
-   record it in STATE, tell the supervisor, continue.
+   empty. Any failure: delete the local GSD folders and stop the lane
+   (never GSD-lite); record it in STATE, tell the supervisor, no retry.
 4. Dispatch one package per attempt, record base, attempt number and model in
    STATE. Order: reconcile -> plan -> transition to RUNNING before dispatch -> verify transitions (accept VERIFY->DONE, reject VERIFY->TODO/BLOCKED with Attempt+1 releasing locks). Do not poll; act on the completion notification.
 5. Verify each Return as its own stage (see Verify); accept, reject, or stop.
@@ -121,8 +121,8 @@ Done when no in-flight ticket diverges from the locked PLAN rev.
 
 Free models, small context, one package per attempt, its own thread. Load the
 skills, then do the ticket as written. Builders receive their ticket incl. its rules block and work mechanically from it; instruction-following is checked by lint, Return checker and Gate, not assumed.
-- GSD Core execution-only if installed in the folder, else GSD-lite: do the
-  tasks in order, run the Gate after each, one commit per task, write the Return.
+- GSD Core execution-only, installed locally in the worktree before dispatch; builder reports gsd=core:<name>.
+  No load = lane stop + Failure Card (never GSD-lite): do the tasks in order, Gate after each, one commit per task, Return.
 - Read only the ticket's Read: sections plus its May-touch files. A conflict
   between the ticket and a listed section is NEEDS-DECISION: stop.
 - Edit and commit only may-touch files. No `git add -f`; never commit job files,

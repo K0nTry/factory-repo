@@ -11,7 +11,7 @@
 - Orchestrator: one, with fable-loop. Owns tickets and STATE, assigns directly,
   verifies mechanically, rotates providers, escalates.
 - Builders: free models, small context per package, unlazy, ponytail lite.
-  GSD Core execution-only inside the package after it passes the probe, else GSD-lite.
+  GSD Core execution-only, installed locally in the worktree before dispatch, reported as gsd=core:<name>; no load = lane stop + Failure Card, never GSD-lite.
 - Judge: different model family from the builder; only on a suspicious done or an exception the supervisor flags. Final product judgment is external (designer web chats), never the factory.
 - Closers: strong models for shipping, debugging, and hard work after failures.
 
