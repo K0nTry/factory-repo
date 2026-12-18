@@ -7,7 +7,7 @@ part text/content is never printed. Missing db/tables -> exit 2.
 Loop mode (default): poll, print only per-session state transitions.
 --state-file PATH: persist {session_id: last_reported_state} as JSON so
 dedup survives restarts; corrupt/unreadable file warns and starts empty.
---readback EXPECTED_JSON: compare lane evidence once and report field names.
+--readback --ticket PATH: compare T3 lane evidence and report field names.
 --classify EVENT_JSON: classify one thread event without echoing its contents.
 """
 import argparse
@@ -21,8 +21,10 @@ import sys
 import tempfile
 import time
 from collections.abc import Mapping
-from contextlib import ExitStack, closing
+from contextlib import ExitStack
 from pathlib import Path
+
+from ticket_lint import ticket_fields
 
 DEFAULT_DB = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
 SESSION_COLS = ("id", "title", "time_created", "time_updated", "time_idle", "idle_outcome")
@@ -30,9 +32,11 @@ _OUTCOMES = {"failed": "FAILED", "succeeded": "FINISH", "interrupted": "INTERRUP
 _PART_LIMIT = 20
 _READ_FAILURE_LIMIT = 3
 _T3_FIELDS = {
-    "provider": "providerInstanceId", "model": "model", "harness": "driverKind",
-    "effort": "reasoningEffort", "permission": "runtimeMode", "paid_free": "paid_free",
-    "lane": "lane",
+    "provider": ("providerInstanceId", "provider"),
+    "model": ("model",),
+    "harness": ("driverKind", "harness"),
+    "effort": ("reasoningEffort", "variant"),
+    "permission": ("runtimeMode", "permission"),
 }
 
 
@@ -145,6 +149,10 @@ def _classify_thread_event(path):
     markers = re.sub(r"[-_\s]+", " ", text.lower()).strip()
     if pending_count or status in ("question", "pending-question"):
         classification = "QUESTION"
+    elif status in ("done", "completed", "succeeded"):
+        classification = "ERROR" if re.search(r"\b(?:fail(?:ed|s|ing|ures?)?|errors?)\b", markers) else "DONE"
+    elif status in ("interrupted", "cancelled", "timeout", "stopped"):
+        classification = "ERROR"
     elif status == "usage_hit" or re.search(
         r"\b(?:usage (?:limit|hit)|rate limit|quota (?:exceeded|exhausted)|too many requests)\b",
         markers,
@@ -154,10 +162,10 @@ def _classify_thread_event(path):
         classification = "BLOCKED"
     elif status in ("error", "failed") or re.match(r"(?:error|failed)\b", markers):
         classification = "ERROR"
-    elif status in ("done", "completed", "succeeded"):
-        classification = "DONE"
-    else:
+    elif status in ("running", "working"):
         classification = "NONE"
+    else:
+        classification = "ERROR"
     print(classification)
     return 0
 
@@ -192,90 +200,45 @@ def _observed(value):
     return isinstance(value, str) and bool(value.strip()) and value.strip().upper() != "UNKNOWN"
 
 
-def _db_readback(conn, session_id):
-    if not conn.execute("SELECT id FROM session_v2 WHERE id=?", (session_id,)).fetchone():
-        return None
-    lane = {}
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_message'").fetchone():
-        rows = conn.execute(
-            "SELECT data FROM session_message WHERE session_id=? ORDER BY time_created DESC, rowid DESC",
-            (session_id,),
-        )
-        for _, data in _parts(row["data"] for row in rows):
-            if data.get("role") == "assistant":
-                lane.update(provider=data.get("providerID"), model=data.get("modelID"),
-                            effort=data.get("variant"))
-                break
-    return lane
-
-
-def _skill_evidence(conn, session_id):
-    rows = conn.execute("SELECT data FROM session_part WHERE session_id=? AND type='tool'", (session_id,))
-    for _, data in _parts(row["data"] for row in rows):
-        state = data.get("state")
-        if (data.get("tool") or data.get("name")) == "skill" and isinstance(state, Mapping):
-            if state.get("status") == "completed":
-                return "PRESENT"
-    return "ABSENT"
-
-
 def _lane_readback(args):
     try:
-        expected = _readback_object(args.readback, "expected lane")
-        for field in _T3_FIELDS:
-            if not _observed(expected.get(field)):
-                raise ValueError(f"expected lane requires {field}")
-        if expected["paid_free"] not in ("paid", "free"):
-            raise ValueError("expected paid_free must be paid or free")
+        try:
+            ticket = ticket_fields(Path(args.ticket).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            raise ValueError("cannot read ticket") from None
+        expected = {field.lower(): ticket[field] for field in ("Harness", "Model", "Effort")}
+        for field, value in expected.items():
+            if not _observed(value):
+                raise ValueError(f"ticket requires {field}")
 
-        observed = []
-        session_id = args.sessions[0] if args.sessions else None
-        if args.t3_evidence:
-            evidence = _readback_object(args.t3_evidence, "observer evidence")
-            if evidence.get("threadId") != args.thread:
-                raise ValueError("observer evidence thread does not match --thread")
-            observed.append({field: evidence.get(key) for field, key in _T3_FIELDS.items()})
-            session_id = evidence.get("session_id")
-
-        mapped = _observed(session_id)
-        skills = "UNKNOWN"
-        if mapped and args.db:
-            with closing(_open(Path(args.db).expanduser().resolve())) as conn:
-                db_lane = _db_readback(conn, session_id)
-                mapped = db_lane is not None
-                if mapped:
-                    skills = _skill_evidence(conn, session_id)
-                    if not args.thread:
-                        db_lane["harness"] = "opencode"
-                    observed.append(db_lane)
+        evidence = _readback_object(args.t3_evidence, "observer evidence")
+        if evidence.get("threadId") != args.thread:
+            raise ValueError("observer evidence thread does not match --thread")
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    except sqlite3.Error:
-        print("error: cannot read OpenCode lane evidence", file=sys.stderr)
-        return 2
 
-    unknown = [] if mapped else ["mapping"]
-    mismatches = []
-    for field in _T3_FIELDS:
-        values = [source.get(field) for source in observed if _observed(source.get(field))]
-        if field == "paid_free":
-            values = [value for value in values if value in ("paid", "free")]
-        if any(value != expected[field] for value in values):
-            mismatches.append(field)
-        elif not values:
-            unknown.append(field)
+    observed = {}
+    for field, keys in _T3_FIELDS.items():
+        for key in keys:
+            value = evidence.get(key)
+            if _observed(value):
+                observed[field] = value.strip()
+                break
 
+    unknown = [field for field in _T3_FIELDS if field not in observed]
+    mismatches = [field for field, value in expected.items() if field in observed and observed[field] != value]
     verdict = "MISMATCH" if mismatches else "UNKNOWN" if unknown else "MATCH"
     print(f"LANE_READBACK {verdict}")
-    print(f"SKILL_EVIDENCE {skills}")
+    if "model" in observed:
+        paid_free = "free" if observed["model"].lower().endswith(("-free", ":free")) else "paid"
+        print(f"PAID_FREE {paid_free}")
+    severity = "DEFECT" if args.enforce else "WARN"
     if unknown:
-        print(f"WARN LANE_UNKNOWN fields={','.join(unknown)}", file=sys.stderr)
+        print(f"{severity} LANE_UNKNOWN fields={','.join(unknown)}", file=sys.stderr)
     if mismatches:
-        severity = "DEFECT" if args.enforce else "WARN"
         print(f"{severity} LANE_MISMATCH fields={','.join(mismatches)}", file=sys.stderr)
-        return int(args.enforce)
-    return 0
+    return int(args.enforce and bool(unknown or mismatches))
 
 
 def _part_order(conn):
@@ -344,22 +307,20 @@ def main(argv=None):
     ap.add_argument("--state-file", default=None, metavar="PATH",
                     help="persist last reported state per session to PATH (JSON); emit only on change vs persisted state")
     mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--readback", metavar="EXPECTED_JSON", help="compare lane evidence once")
+    mode.add_argument("--readback", action="store_true", help="compare T3 lane evidence once")
+    ap.add_argument("--ticket", metavar="PATH", help="ticket declaring the expected harness, model and effort")
     mode.add_argument("--classify", metavar="EVENT_JSON", help="classify one thread event; use - for stdin")
     ap.add_argument("--thread", metavar="ID", help="T3 thread for lane readback or exclusive polling")
     ap.add_argument("--t3-evidence", metavar="JSON", help="observer-supplied T3 lane evidence")
-    ap.add_argument("--enforce", action="store_true", help="fail lane readback on observed mismatches")
+    ap.add_argument("--enforce", action="store_true", help="fail lane readback on mismatches or unknowns")
     args = ap.parse_args(argv)
     if args.readback:
-        if args.state_file:
-            ap.error("--readback cannot be combined with --state-file")
-        if args.thread or args.t3_evidence:
-            if not (args.thread and args.t3_evidence) or args.sessions:
-                ap.error("T3 readback requires --thread and --t3-evidence; mapping comes from the evidence")
-        elif len(args.sessions) != 1 or not args.db:
-            ap.error("OpenCode readback requires one --session and an explicit --db")
+        if not (args.ticket and args.thread and args.t3_evidence):
+            ap.error("--readback requires --ticket, --thread and --t3-evidence")
+        if args.state_file or args.sessions or args.db:
+            ap.error("--readback cannot be combined with --state-file, --session or --db")
         return _lane_readback(args)
-    if args.t3_evidence or args.enforce:
+    if args.ticket or args.t3_evidence or args.enforce:
         ap.error("lane evidence options require --readback")
     if args.classify is not None:
         if args.thread is not None:

@@ -55,22 +55,11 @@ can ship. One line per fence:
 
 ### Thread events
 
-Pass one JSON object with `python scripts/supervision_watch.py --classify event.json`
-or use `--classify -` to read it from stdin. The optional fields are `status`
-(string), `pending_count` (nonnegative integer), and `text` (string). Use the
-latest event text. Classification exits 0 and prints one marker, in this order
-of precedence.
-
-- `QUESTION` for a positive pending count or a `question` or `pending-question` status.
-- `USAGE_HIT` for a `usage_hit` status or text such as `usage limit`,
-  `rate_limit_exceeded`, `quota exhausted`, or `too many requests`.
-- `BLOCKED` for a blocked status or a `blocked` text marker.
-- `ERROR` for an error or failed status, or text beginning with `error` or `failed`.
-- `DONE` for a done, completed, or succeeded status.
-- `NONE` when no action marker matches.
-
-Malformed input exits 2 with a fixed error on stderr. The command keeps event
-text and input paths out of its output.
+Run `python scripts/supervision_watch.py --classify event.json` (use `-` for stdin).
+It prints one marker for `status`, `pending_count`, and `text`. Pending questions take precedence.
+Completed events give `DONE` or `ERROR` for failure text. Interruptions, cancellations, timeouts, and stops give `ERROR`.
+Other events can give `USAGE_HIT` or `BLOCKED`. Only running or working events can give `NONE` and unrecognized status falls back to `ERROR`.
+Malformed input exits 2. Event text and paths are kept private.
 
 For ongoing OpenCode polling of a mapped thread, run
 `python scripts/supervision_watch.py --thread <thread-id> --session <session-id>`
@@ -84,30 +73,11 @@ and exits 2. A successful read restarts the failure count.
 
 ### Lane readback
 
-Run `python scripts/supervision_watch.py --readback expected.json --thread <thread-id> --t3-evidence observer.json`.
-The expected JSON object supplies `provider`, `model`, `harness`, `effort`
-(the variant for OpenCode), `permission`, `paid_free` (`paid` or `free`),
-and `lane`. The orchestrator supplies the evidence JSON independently of the
-builder from its T3 readback. Its `threadId` must match `--thread`. Use the
-observed `providerInstanceId`, `model`, `driverKind`, `reasoningEffort`,
-and `runtimeMode` when available. Supply `paid_free`, `lane`, and
-`session_id` only with independent evidence for those fields.
-
-An explicit `--db <path>` reads OpenCode metadata for the observed
-`session_id`. To inspect a known OpenCode session directly, use
-`--db <path> --session <id>` with `--readback`. OpenCode provides
-`providerID`, `modelID`, and `variant` from the latest assistant message's
-structured metadata. Missing field or mapping evidence yields an `UNKNOWN`
-warning. A known mismatch takes precedence over an unknown. Skill evidence
-is `PRESENT` for a completed DB skill tool part, `ABSENT` when no such part
-was found for a verified session, or `UNKNOWN` when no session was read.
-Output contains field names and verdicts only.
-
-Use the default warn-only mode for the first real run. After the rollout
-check, add `--enforce` to emit `DEFECT LANE_MISMATCH` and exit 1 on a known
-mismatch. Match and unknown exit 0 with distinct verdicts. Input or read
-errors exit 2. The orchestrator owns the observer input and the ledger
-entry that records a defect.
+Run `python scripts/supervision_watch.py --readback --ticket ticket.md --thread <thread-id> --t3-evidence observer.json`.
+Supply the matching `threadId` and observed `model`, `driverKind` (or `harness`), and `reasoningEffort` (or `variant`).
+These must match the ticket's `Model`, `Harness`, and `Effort`. Provide `providerInstanceId` (or `provider`) and `runtimeMode` (or `permission`) as observed fields.
+The command reports verdicts and field names, plus the observed model's cost class (`-free` or `:free` means free).
+With `--enforce`, `MISMATCH` and `UNKNOWN` exit 1. Warn-only mode exits 0 and invalid input exits 2.
 
 ### Aggregation
 
