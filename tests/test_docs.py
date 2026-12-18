@@ -208,7 +208,7 @@ def test_recovery_and_gate_contract():
         'rotating models under the cost policy',
         'notify the owner of usage hits',
         "resume interruptions from STATE's Next",
-        "Goal confirmation is the owner's alone",
+        "Muse confirms the goal from the owner's verbatim words",
         'must not self-confirm',
         'requires each of the seven sections',
         'verify the actual harness by readback',
@@ -224,3 +224,22 @@ def test_trust_no_network_imports_in_scripts():
         for script in sorted((ROOT / 'scripts').glob('*.py')):
             assert not pattern.search(
                 script.read_text(encoding='utf-8-sig')), banned
+
+
+def test_rulebook_goal_and_gsd():
+    rules = (
+        'AGENTS.md', 'core/flow.md', 'core/roles.md',
+        'skills/factory/SKILL.md', 'docs/reading-map.md', 'optional/pi/README.md',
+    )
+    goal_rule = (
+        "Muse confirms the goal from the owner's verbatim words; "
+        "agents below Muse must not self-confirm."
+    )
+    for name in rules:
+        text = (ROOT / name).read_text(encoding='utf-8')
+        assert goal_rule in text, name
+        assert 'owner-run' not in text.lower(), name
+    flow = (ROOT / 'core' / 'flow.md').read_text(encoding='utf-8')
+    roles = (ROOT / 'core' / 'roles.md').read_text(encoding='utf-8')
+    assert 'never GSD-lite' in flow
+    assert 'never GSD-lite' in roles
