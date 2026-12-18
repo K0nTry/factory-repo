@@ -9,7 +9,7 @@ Gives the goal and the target project folder. Decides only at gates and
 exceptions: scope changes, cost outside the plan, a stop that changes direction.
 Never in technical gates, never asked to relay, never given a raw diff.
 Done when the goal is stated in one plain paragraph and the folder is named.
-- Goal confirmation is the owner's alone (never an agent's): owner writes `runs/<job>/GOAL-REQUEST.md` (verbatim request) and fills job-level PLAN lines `Goal:`, `Done means:`, `Not-count example:`, reviews the completed job `INTENT.md`, then runs `python scripts/board.py confirm-goal runs/<job>`; it records `Goal confirmed hash:` + `Goal confirmed at:` in STATE.md.
+- Muse records owner words verbatim in GOAL-REQUEST.md + INTENT.md + PLAN goal lines and runs `python scripts/board.py confirm-goal runs/<job>`; nobody below Muse runs it; owner never runs machinery.
 
 ## Supervisor
 
@@ -67,7 +67,7 @@ never fixes code.
 4. Dispatch one package per attempt, record base, attempt number and model in
    STATE. Order: reconcile -> plan -> transition to RUNNING before dispatch -> verify transitions (accept VERIFY->DONE, reject VERIFY->TODO/BLOCKED with Attempt+1 releasing locks). Do not poll; act on the completion notification.
 5. Verify each Return as its own stage (see Verify); accept, reject, or stop.
-6. Goal gate: `board.py init --plan`, `board.py plan` and transition to RUNNING refuse unconfirmed or drifted (hash mismatch) goals — agents must not self-confirm. Supervision: `board.py reconcile` and `board.py status` print `SUPERVISION LOST` and exit nonzero when RUNNING rows exist and the STATE heartbeat is older than 30 minutes; `reconcile` also frees those rows (no Return) back to TODO with Attempt+1.
+6. Goal gate: `board.py init --plan`, `board.py plan` and transition to RUNNING refuse unconfirmed or drifted (hash mismatch) goals — Muse confirms the goal from the owner's verbatim words; agents below Muse must not self-confirm. Supervision: `board.py reconcile` and `board.py status` print `SUPERVISION LOST` and exit nonzero when RUNNING rows exist and the STATE heartbeat is older than 30 minutes; `reconcile` also frees those rows (no Return) back to TODO with Attempt+1.
 - Recover from usage or provider failure by rotating models under the cost policy, notify the owner of usage hits, and resume interruptions from STATE's Next.
 Done when every package in the plan is accepted or stopped with a reason.
 

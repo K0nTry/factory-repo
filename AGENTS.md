@@ -26,7 +26,7 @@ Act only from that section.
   retry), one correction before any redesign, a timeout per package.
 - One commit per task, only inside the ticket's may-touch list.
 - The ticket is the source of truth; BOARD.md is a computed map. The orchestrator is the sole writer after init; builders never edit BOARD.md.
-- Goal confirmation is owner-run only (`python scripts/board.py confirm-goal runs/<job>`); agents never self-confirm, and unconfirmed or drifted goals refuse board `init --plan`, `plan` and transition to RUNNING.
+- Muse records owner words verbatim in GOAL-REQUEST.md + INTENT.md + PLAN goal lines and runs `python scripts/board.py confirm-goal runs/<job>`; nobody below Muse runs it; owner never runs machinery. Unconfirmed or drifted goals refuse board `init --plan`, `plan` and transition to RUNNING.
 
 ## Job files
 
@@ -50,7 +50,7 @@ creates every TODO row at once and tickets dispatch as they lint (see
 - `python scripts/return_check.py` with ticket and Return, plus `--repo .`:
   accept or reject the Return.
 - `python scripts/heartbeat.py` with STATE path and minutes: FRESH, STALE, MISSING.
-- `python scripts/board.py` (init/reconcile/plan/transition/confirm-goal/status): the job task board.
+- `python scripts/board.py` (init/reconcile/plan/transition/confirm-goal/status): the job task board; Muse alone runs confirm-goal, never the owner or a builder.
 
 This repo's product work: `docs/factory-v1/ROADMAP.md`.
 
@@ -61,4 +61,4 @@ This repo's product work: `docs/factory-v1/ROADMAP.md`.
 - `ONBOARD.md` is the human entry point; this file (`AGENTS.md`) remains the repo rules and wins on any conflict.
 - A Failure Card is required on every FAIL or BLOCKED return: use `templates/failure-card.md` via `scripts/failure_card.py` (3 fields, secrets and personal paths redacted).
 - Plugin files add no new permissions: no push/merge/rebase/reset by builders, no secrets in tracked files, one commit per task inside may-touch only.
-- Goal confirmation stays owner-run only; no plugin entrypoint may dispatch work on an unconfirmed or drifted goal.
+- Muse confirms the goal from the owner's verbatim words; agents below Muse must not self-confirm. No plugin entrypoint may dispatch work on an unconfirmed or drifted goal.

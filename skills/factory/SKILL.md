@@ -33,7 +33,8 @@ Before dispatching any builder/agent, run `python scripts/usage_picture.py` (rea
 - Builders never push, merge, rebase, reset, or touch the default branch.
 - No secrets or personal paths in tracked files.
 - At most 2 attempts per package (1 try + 1 retry); one correction before any redesign.
-- Goal confirmation is owner-run only: `python scripts/board.py confirm-goal runs/<job>`. Agents never self-confirm.
+- Muse records owner words verbatim in GOAL-REQUEST.md + INTENT.md + PLAN goal lines and runs `python scripts/board.py confirm-goal runs/<job>`; nobody below Muse runs it; owner never runs machinery.
+- Muse confirms the goal from the owner's verbatim words; agents below Muse must not self-confirm.
 
 ## Pointers
 
