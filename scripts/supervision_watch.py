@@ -36,6 +36,7 @@ _T3_FIELDS = {
     "model": ("model",),
     "harness": ("driverKind", "harness"),
     "effort": ("reasoningEffort", "variant"),
+    "role": ("role", "lane"),
     "permission": ("runtimeMode", "permission"),
 }
 
@@ -203,10 +204,16 @@ def _observed(value):
 def _lane_readback(args):
     try:
         try:
-            ticket = ticket_fields(Path(args.ticket).read_text(encoding="utf-8"))
+            text = Path(args.ticket).read_text(encoding="utf-8")
+            ticket = ticket_fields(text)
         except (OSError, UnicodeError):
             raise ValueError("cannot read ticket") from None
         expected = {field.lower(): ticket[field] for field in ("Harness", "Model", "Effort")}
+        if ticket.get("Lane") is not None:
+            expected["role"] = ticket["Lane"]
+        permission = re.search(r"^Permission:[ \t]*(.*?)[ \t]*$", text, re.M)
+        if permission:
+            expected["permission"] = permission.group(1)
         for field, value in expected.items():
             if not _observed(value):
                 raise ValueError(f"ticket requires {field}")
@@ -226,7 +233,8 @@ def _lane_readback(args):
                 observed[field] = value.strip()
                 break
 
-    unknown = [field for field in _T3_FIELDS if field not in observed]
+    unknown = [field for field in _T3_FIELDS
+               if field not in observed and (field != "role" or "role" in expected)]
     mismatches = [field for field, value in expected.items() if field in observed and observed[field] != value]
     verdict = "MISMATCH" if mismatches else "UNKNOWN" if unknown else "MATCH"
     print(f"LANE_READBACK {verdict}")
