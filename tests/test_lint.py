@@ -8,7 +8,7 @@ LINT = ROOT / 'scripts' / 'ticket_lint.py'
 PLAN_TEXT = 'C-01: exact check text from PLAN\n'
 RULES = """Rules:
 Load skills: unlazy (whole) and ponytail at level lite before work.
-Use GSD Core execution-only if installed in this folder, else GSD-lite: do Tasks in order, run the Gate after each, one commit per task.
+Builder lanes: load GSD Core execution-only and report it as gsd=core:<loaded GSD skill name>; if it does not load, stop with STATUS: FAIL, gsd=missing and a Failure Card (never GSD-lite). Do Tasks in order, run the Gate after each, one commit per task.
 Edit and commit only May touch files. Never use git add -f. Never commit returns/, GATES.md, .unlazy/.
 Never push, merge, rebase, reset, switch branch, or touch main.
 Run every Check yourself and paste the real command, exit code and output. Anything not run goes under UNCHECKED.
