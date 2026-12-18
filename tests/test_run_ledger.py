@@ -6,6 +6,16 @@ import run_ledger
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / 'scripts' / 'run_ledger.py'
+REPORT = ROOT / 'scripts' / 'run_report.py'
+
+NEW_DEFECT_CLASSES = {
+    'WRONG_HARNESS', 'PARALLEL_QWEN', 'LANE_MISMATCH', 'SILENT_EVENT',
+    'BELOW_BAR_PROGRESS', 'OVER_ESCALATION', 'RECOVERY_LOST',
+}
+BASELINE_DEFECT_CLASSES = {
+    'FALSE_CLAIM', 'OMITTED_RULES', 'APPROVAL_AMBIGUITY',
+    'UNPLUGGED_COMPONENT',
+}
 
 
 def _record(**over):
@@ -78,16 +88,61 @@ def test_bool_and_negative_counters(tmp_path):
 
 def test_seed_defect_log_once(tmp_path):
     path = tmp_path / 'defects.jsonl'
-    assert run_ledger.seed_defect_log(path) == 4
+    assert run_ledger.seed_defect_log(path) == 11
     records = run_ledger.read_records(path)
-    assert len(records) == 4
-    assert {r['class'] for r in records} == {
-        'FALSE_CLAIM', 'OMITTED_RULES', 'APPROVAL_AMBIGUITY',
-        'UNPLUGGED_COMPONENT'}
-    assert all(r['fence_status'] == 'fenced' for r in records)
+    assert len(records) == 11
+    assert {r['class'] for r in records} == (
+        BASELINE_DEFECT_CLASSES | NEW_DEFECT_CLASSES)
+    by_class = {r['class']: r for r in records}
+    assert all(by_class[c]['fence_status'] == 'fenced'
+               for c in BASELINE_DEFECT_CLASSES)
+    assert all(by_class[c]['fence_status'] == 'provisional'
+               for c in NEW_DEFECT_CLASSES)
     assert all(r['cause'] and r['repeat_of'] is None for r in records)
     assert run_ledger.seed_defect_log(path) == 0
-    assert len(run_ledger.read_records(path)) == 4
+    assert len(run_ledger.read_records(path)) == 11
+
+
+def test_new_defect_classes_registered():
+    assert set(run_ledger.NEW_DEFECT_CLASSES) == NEW_DEFECT_CLASSES
+    assert len(run_ledger.NEW_DEFECT_CLASSES) == 7
+    assert set(run_ledger.DEFECT_CLASSES) == (
+        BASELINE_DEFECT_CLASSES | NEW_DEFECT_CLASSES)
+    assert {s['class'] for s in run_ledger.SEED_DEFECTS} == set(
+        run_ledger.DEFECT_CLASSES)
+
+
+def test_stack_fingerprint_default_preserved_and_typed(tmp_path):
+    written = run_ledger.append_record(tmp_path / 'a.jsonl', _record())
+    assert written['stack_fingerprint'] is None
+    written = run_ledger.append_record(
+        tmp_path / 'b.jsonl', _record(stack_fingerprint='oc-ember-max'))
+    assert written['stack_fingerprint'] == 'oc-ember-max'
+    with pytest.raises(ValueError, match='stack_fingerprint'):
+        run_ledger.append_record(
+            tmp_path / 'c.jsonl', _record(stack_fingerprint=123))
+
+
+def test_timestamps_required(tmp_path):
+    for field in ('started_at', 'ended_at'):
+        rec = _record()
+        del rec[field]
+        with pytest.raises(ValueError, match=field):
+            run_ledger.append_record(tmp_path / 'ledger.jsonl', rec)
+
+
+def test_report_prints_baseline_and_seven_classes(tmp_path):
+    path = tmp_path / 'ledger.jsonl'
+    run_ledger.append_record(path, _record(defects=[
+        _defect(**{'class': c}) for c in run_ledger.NEW_DEFECT_CLASSES]))
+    proc = subprocess.run([sys.executable, str(REPORT), str(path)],
+                          capture_output=True, text=True, encoding='utf-8',
+                          errors='replace')
+    assert proc.returncode == 0, proc.stderr
+    for cls in NEW_DEFECT_CLASSES:
+        assert cls in proc.stdout
+    assert 'defects by class' in proc.stdout
+    assert 'first-pass yield' in proc.stdout
 
 
 def test_read_skips_blank_lines(tmp_path):
@@ -113,4 +168,4 @@ def test_cli_records_and_seed(tmp_path):
     proc = subprocess.run([sys.executable, str(LEDGER), '--seed', str(path)],
                           capture_output=True, text=True, encoding='utf-8',
                           errors='replace')
-    assert proc.returncode == 0 and proc.stdout.strip() == 'seeded=4'
+    assert proc.returncode == 0 and proc.stdout.strip() == 'seeded=11'
