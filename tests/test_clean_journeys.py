@@ -93,6 +93,8 @@ def _ticket_text():
         'Milestone: M1',
         'Plan rev: r1',
         'Difficulty: S',
+        'Harness: opencode',
+        'Lane: builder',
         'Model: opencode/muse-ember-1.1-free',
         'Effort: max',
         'Paid: no',

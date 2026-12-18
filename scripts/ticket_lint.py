@@ -1,6 +1,6 @@
 ﻿"""Mechanical ticket checks T1-T7 subset: coverage, scope, size, gate presence.
 
-Dispatch fields (finish step 2/4): every ticket declares Model, Effort,
+Dispatch fields: every ticket declares Harness, Lane, Model, Effort,
 Paid (yes/no) and Approval; Paid=yes requires a real Approval value
 (empty, '-', 'none' and 'n/a' never count). Every ticket must also carry
 a Rules block with content.
@@ -8,14 +8,14 @@ a Rules block with content.
 import argparse, re, sys
 from pathlib import Path
 
-EFFORTS = {'low', 'medium', 'high', 'xhigh', 'max'}
+EFFORTS = {'low', 'medium', 'high', 'xhigh', 'max', 'thinking'}
 NO_APPROVAL = {'', '-', 'none', 'no', 'not-required', 'n/a', 'na',
                'not-applicable', 'not applicable'}
 
 
 def ticket_fields(text):
     fields = {}
-    for key in ('Model', 'Effort', 'Paid', 'Approval'):
+    for key in ('Harness', 'Lane', 'Model', 'Effort', 'Paid', 'Approval'):
         m = re.search(rf'^{key}:[ \t]*(.+?)[ \t]*$', text, re.M)
         fields[key] = m.group(1).strip() if m else None
     return fields
@@ -64,12 +64,16 @@ def rules_errors(text):
     return [] if block == canonical_rules() else ['Rules differs from canonical template']
 
 
-def dispatch_field_errors(text, require_approval=True):
-    """Missing/invalid Model/Effort/Paid/Approval errors, without name prefix."""
+def dispatch_field_errors(text, require_approval=True, allow_waiver=True):
+    """Missing or invalid dispatch field errors, without a name prefix."""
     f = ticket_fields(text)
     errors = []
-    if not f['Model'] or f['Model'].startswith('<'):
-        errors.append('missing Model')
+    for key in ('Harness', 'Lane', 'Model'):
+        if not f[key] or f[key].startswith('<'):
+            errors.append(f'missing {key}')
+    for key in f:
+        if len(re.findall(rf'^{key}:', text, re.M)) > 1:
+            errors.append(f'duplicate {key}')
     if not f['Effort']:
         errors.append('missing Effort')
     elif f['Effort'].lower() not in EFFORTS:
@@ -78,16 +82,19 @@ def dispatch_field_errors(text, require_approval=True):
         errors.append('missing Paid')
     elif f['Paid'].lower() not in ('yes', 'no'):
         errors.append(f"invalid Paid: {f['Paid']}")
-    if require_approval and not f['Approval']:
+    if require_approval and (not f['Approval'] or f['Approval'].startswith('<')):
         errors.append('missing Approval')
     if require_approval and (f['Paid'] or '').lower() == 'yes':
         v = (f['Approval'] or '').strip().lower()
         approved_rest = v[len('approved'):].strip(' :') if v.startswith('approved') else ''
         nwr = 'not_required_with_reason'
         nwr_rest = v[len(nwr):].strip() if v.startswith(nwr) else ''
-        nwr_ok = (nwr_rest[:1] in (':', '-') and bool(nwr_rest[1:].strip()))
-        if v == 'approved' or (v.startswith(('approved:', 'approved '))
-                                and approved_rest):
+        nwr_ok = (allow_waiver and nwr_rest[:1] in (':', '-')
+                  and bool(nwr_rest[1:].strip()))
+        owner_approved = re.fullmatch(
+            r'owner-approved-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*', v)
+        if v == 'approved' or owner_approved or (
+                v.startswith(('approved:', 'approved ')) and approved_rest):
             pass
         elif v == 'rejected' or v.startswith('rejected:'):
             errors.append('Approval rejected')

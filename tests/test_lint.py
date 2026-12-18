@@ -15,7 +15,8 @@ Run every Check yourself and paste the real command, exit code and output. Anyth
 Write the Return exactly in the Return format — exactly one Notes field, last and never repeated — then stop."""
 
 
-FIELDS = 'Model: opencode/muse-ember-1.1-free\nEffort: max\nPaid: no\nApproval: not-required\n'
+FIELDS = ('Harness: opencode\nLane: builder\nModel: opencode/muse-ember-1.1-free\n'
+          'Effort: max\nPaid: no\nApproval: not-required\n')
 
 
 def _ticket(checks='- C-01: one\n', may='- src/a.py\n', fields=FIELDS, rules=True):
@@ -100,8 +101,12 @@ def test_utf8(tmp_path):
 
 
 def _fields(model='opencode/muse-ember-1.1-free', effort='max', paid='no',
-            approval='not-required'):
+            approval='not-required', harness='opencode', lane='builder'):
     lines = []
+    if harness is not None:
+        lines.append(f'Harness: {harness}')
+    if lane is not None:
+        lines.append(f'Lane: {lane}')
     if model is not None:
         lines.append(f'Model: {model}')
     if effort is not None:
@@ -114,7 +119,8 @@ def _fields(model='opencode/muse-ember-1.1-free', effort='max', paid='no',
 
 
 def test_missing_dispatch_fields():
-    for field, kw in (('Model', dict(model=None)), ('Effort', dict(effort=None)),
+    for field, kw in (('Harness', dict(harness=None)), ('Lane', dict(lane=None)),
+                      ('Model', dict(model=None)), ('Effort', dict(effort=None)),
                       ('Paid', dict(paid=None)), ('Approval', dict(approval=None))):
         errs = lint(PLAN_TEXT, {'t.md': _ticket(fields=_fields(**kw))}, [], [])
         assert f't.md: missing {field}' in errs, (field, errs)
@@ -161,12 +167,24 @@ def test_approval_enum():
     assert 't.md: Approval rejected' in errs, errs
     for approval in ('approved', 'approved: owner-2026-12-16',
                      'approved owner-2026-12-16',
+                     'owner-approved-2026-12-18-sol-medium-wave2',
                      'not_required_with_reason: owner waived',
                      'not_required_with_reason-owner waived'):
         errs = lint('C-01: one\n',
                     {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
                     [], [])
         assert errs == [], (approval, errs)
+
+
+def test_thinking_effort_allowed():
+    fields = _fields(effort='thinking')
+    assert lint('C-01: one\n', {'t.md': _ticket(fields=fields)}, [], []) == []
+
+
+def test_wave2_sol_ticket_lints_clean():
+    fields = _fields(harness='codex', lane='U1', model='gpt-6.2-sol', effort='medium',
+                     paid='yes', approval='owner-approved-2026-12-18-sol-medium-wave2')
+    assert lint('C-01: one\n', {'t.md': _ticket(fields=fields)}, [], []) == []
 
 
 def test_missing_rules_block(tmp_path):

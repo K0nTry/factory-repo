@@ -34,8 +34,9 @@ def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
             gate_resource=None, checks=None, reads=None, plan_rev=None, goal='goal text'):
     tdir = job / 'tickets'
     tdir.mkdir(parents=True, exist_ok=True)
-    lines = [f'# {wp}', 'Milestone: M1', 'Model: opencode/muse-ember-1.1-free',
-             'Effort: max', 'Paid: no', 'Approval: not-required']
+    lines = [f'# {wp}', 'Milestone: M1', 'Harness: opencode', 'Lane: builder',
+             'Model: opencode/muse-ember-1.1-free', 'Effort: max', 'Paid: no',
+             'Approval: not-required']
     if plan_rev is not None:
         lines.append(f'Plan rev: {plan_rev}')
     if goal is not None:

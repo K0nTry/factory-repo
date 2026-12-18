@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Predispatch gate: no dispatch without ticket fields, policy, paid approval.
 
-Checks the ticket's Model/Effort/Paid/Approval fields, the cost policy
-(cost_policy.yaml), the concurrent-paid count on BOARD.md, the attempt cap,
+Checks the ticket's dispatch fields, harness and lane, the cost policy
+(cost_policy.yaml), concurrent paid and qwen work on BOARD.md, the attempt cap,
 and — for paid tickets only — `usage_picture.py --guard` (BLOCK or UNKNOWN
 stops paid dispatch). Prints ALLOW or BLOCK with reasons; exit 0 on ALLOW,
 3 on BLOCK. Every check appends one auditable line to the job's
@@ -81,15 +81,17 @@ def _board_rows(jobdir):
     return rows
 
 
-def _concurrent_paid(jobdir, rows, exclude_wp):
-    count = 0
+def _active_ticket_fields(jobdir, rows, exclude_wp):
     for wp, row in rows.items():
         if wp == exclude_wp or row['status'] not in ('RUNNING', 'VERIFY'):
             continue
         text = _find_ticket(jobdir, wp)
-        if text and (ticket_fields(text)['Paid'] or '').lower() == 'yes':
-            count += 1
-    return count
+        if text:
+            yield ticket_fields(text)
+
+
+def _is_qwen(fields):
+    return bool(re.search(r'(?<![a-z0-9])qwen', fields['Model'] or '', re.I))
 
 
 def _run_guard():
@@ -99,11 +101,11 @@ def _run_guard():
     return proc.returncode
 
 
-def check(jobdir, wp, policy=None, guard_fn=None):
-    """Return (decision, reasons, fields); decision is 'ALLOW' or 'BLOCK'."""
+def check(jobdir, wp, policy=None, guard_fn=None, harness=None):
+    """Return (decision, reasons, fields), checking the host's harness if supplied."""
     jobdir = Path(jobdir)
     reasons = []
-    fields = {'Model': None, 'Effort': None, 'Paid': None, 'Approval': None}
+    fields = ticket_fields('')
     try:
         if policy is None or isinstance(policy, (str, Path)):
             policy = load_policy(policy)
@@ -116,17 +118,34 @@ def check(jobdir, wp, policy=None, guard_fn=None):
         reasons.append('missing ticket')
     else:
         fields = ticket_fields(text)
-        field_errors = dispatch_field_errors(
-            text, require_approval=bool(policy['paid_requires_approval']))
+        field_errors = dispatch_field_errors(text, allow_waiver=False)
+        declared_harness = (fields['Harness'] or '').lower()
+        selected_harness = declared_harness if harness is None else harness.strip().lower()
+        lane = (fields['Lane'] or '').lower()
+        if lane == 'orchestrator':
+            header = text.partition('\nRules:')[0]
+            skills = re.search(r'^Skills:[ \t]*([^\n]*)', header, re.M)
+            if not skills or 'fable-loop' not in re.split(r'[,\s]+', skills[1].lower()):
+                field_errors.append('orchestrator requires Skills: fable-loop')
+        elif 'pi' in (declared_harness, selected_harness):
+            field_errors.append('builder harness pi is not allowed')
+        if declared_harness and selected_harness != declared_harness:
+            field_errors.append('selected harness differs from ticket Harness')
+        if ((fields['Paid'] or '').lower() == 'yes'
+                and (fields['Model'] or '').lower().endswith('-free')):
+            field_errors.append('Paid=yes disagrees with free Model')
         reasons += field_errors
         reasons += rules_errors(text)
     rows = _board_rows(jobdir)
+    active_fields = list(_active_ticket_fields(jobdir, rows, wp))
+    if sum(_is_qwen(active) for active in active_fields) + _is_qwen(fields) > 1:
+        reasons.append('more than one active qwen lane on BOARD including this dispatch')
     row = rows.get(wp)
     if row and row['attempt'] >= int(policy['max_attempts']):
         reasons.append(f"attempt cap reached ({row['attempt']}/{policy['max_attempts']})")
     paid = (fields['Paid'] or '').lower() == 'yes'
     if paid and not field_errors:
-        running = _concurrent_paid(jobdir, rows, wp)
+        running = sum((active['Paid'] or '').lower() == 'yes' for active in active_fields)
         if running >= int(policy['max_concurrent_paid']):
             reasons.append(
                 f"max_concurrent_paid reached ({running}/{policy['max_concurrent_paid']})")
@@ -152,8 +171,9 @@ def _append_log(log_path, wp, fields, decision, reasons):
         fh.write(line)
 
 
-def check_and_log(jobdir, wp, policy=None, guard_fn=None, log_path=None):
-    decision, reasons, fields = check(jobdir, wp, policy=policy, guard_fn=guard_fn)
+def check_and_log(jobdir, wp, policy=None, guard_fn=None, log_path=None, harness=None):
+    decision, reasons, fields = check(jobdir, wp, policy=policy, guard_fn=guard_fn,
+                                      harness=harness)
     target = Path(log_path) if log_path else Path(jobdir) / 'predispatch.log'
     try:
         _append_log(target, wp, fields, decision, reasons)
@@ -169,9 +189,10 @@ def main(argv=None):
     parser.add_argument('wp')
     parser.add_argument('--policy', default=None)
     parser.add_argument('--log', default=None)
+    parser.add_argument('--harness', help='Harness selected for the dispatch')
     args = parser.parse_args(argv)
     decision, reasons, _fields = check_and_log(
-        Path(args.jobdir), args.wp, policy=args.policy, log_path=args.log)
+        Path(args.jobdir), args.wp, policy=args.policy, log_path=args.log, harness=args.harness)
     if decision == 'ALLOW':
         print(f'ALLOW {args.wp}')
         return 0
