@@ -6,7 +6,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 import predispatch
 from board import compute_goal_hash
-from ticket_lint import canonical_rules
+from ticket_lint import NON_BUILDER_LANES, canonical_rules
 
 ROOT = Path(__file__).resolve().parent.parent
 PREDISPATCH = ROOT / 'scripts' / 'predispatch.py'
@@ -21,7 +21,7 @@ def _ticket(job, wp, paid='no', approval='not-required', model=None, effort='max
             rules=None, harness='opencode', lane='builder', skills=None, difficulty=None):
     tdir = job / 'tickets'
     tdir.mkdir(parents=True, exist_ok=True)
-    block = canonical_rules() if rules is None else rules
+    block = canonical_rules(lane) if rules is None else rules
     suffix = f'{block}\n' if block else ''
     if model is None:
         model = 'gpt-6.2-sol' if paid == 'yes' else 'opencode/muse-ember-1.1-free'
@@ -287,6 +287,55 @@ def test_builder_harness_block(tmp_path, harness):
     proc = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 3 and proc.stdout.startswith('BLOCK WP-001:')
     assert f"builder harness {harness.lower()} is not allowed" in proc.stdout
+
+
+@pytest.mark.parametrize('lane', NON_BUILDER_LANES)
+def test_pi_non_builder_lane_allows(tmp_path, lane):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', harness='pi', lane=lane)
+    _board(job, [('WP-001', 'TODO', 0)])
+    calls = []
+    decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=_guard(3, calls))
+    assert (decision, reasons, calls) == ('ALLOW', [], [])
+
+
+def test_pi_builder_lane_blocks_with_harness_reason(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', harness='pi', lane='builder')
+    _board(job, [('WP-001', 'TODO', 0)])
+    decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=lambda: 0)
+    assert (decision, reasons) == ('BLOCK', ['builder harness pi is not allowed'])
+
+
+def test_ticket_lane_with_builder_rules_blocks(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', lane='ticket', rules=canonical_rules())
+    _board(job, [('WP-001', 'TODO', 0)])
+    decision, reasons, _f = predispatch.check(job, 'WP-001')
+    assert (decision, reasons) == ('BLOCK', ['Rules differs from canonical template'])
+
+
+def test_builder_lane_with_non_builder_rules_blocks(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', lane='builder', rules=canonical_rules('ticket'))
+    _board(job, [('WP-001', 'TODO', 0)])
+    decision, reasons, _f = predispatch.check(job, 'WP-001')
+    assert (decision, reasons) == ('BLOCK', ['Rules differs from canonical template'])
+
+
+def test_non_builder_lane_log_one_line_per_check(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001', harness='pi', lane='ticket')
+    _ticket(job, 'WP-002', harness='pi', lane='builder')
+    _board(job, [('WP-001', 'TODO', 0), ('WP-002', 'TODO', 0)])
+    log = job / 'predispatch.log'
+    for count, (wp, decision) in enumerate((('WP-001', 'ALLOW'),
+                                             ('WP-002', 'BLOCK')), 1):
+        predispatch.check_and_log(job, wp, guard_fn=lambda: 0)
+        lines = log.read_text(encoding='utf-8').splitlines()
+        assert len(lines) == count
+        assert f'ticket={wp}' in lines[-1]
+        assert 'paid=no' in lines[-1] and f'decision={decision}' in lines[-1]
 
 
 @pytest.mark.parametrize('skills', [None, 'unlazy', 'fable-loop-disabled'])
