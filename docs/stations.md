@@ -95,7 +95,7 @@ Evidence: `WP-nn.verify.txt`.
 Role: A new Muse given only a clean clone of the integrated tree raises the line and closes a Medium job with no owner help.
 Input: Clean clone and one fixed owner-words message.
 Output: Closed job folder.
-Fence: Pass criteria — close-check, Returns ACCEPT with named GSD, `Goal confirmed by: muse`, predispatch ALLOW before every RUNNING including the Pi tile lane, readback MATCH per lane, zero owner messages after the first.
+Fence: Pass criteria — close-check, Returns ACCEPT with named GSD, `Goal confirmed by: muse`, predispatch ALLOW before every RUNNING including the Pi ticket lane, readback MATCH per lane, zero owner messages after the first.
 Evidence: Delivery-test folder.
 
 ## S13 — Run ledger and defect fences
