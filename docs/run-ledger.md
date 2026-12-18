@@ -71,6 +71,35 @@ The seven WP-01 classes above have no fence yet: they stay
 
 ## Report
 
+### Lane readback
+
+Run `python scripts/supervision_watch.py --readback expected.json --thread <thread-id> --t3-evidence observer.json`.
+The expected JSON object supplies `provider`, `model`, `harness`, `effort`
+(the variant for OpenCode), `permission`, `paid_free` (`paid` or `free`),
+and `lane`. The orchestrator supplies the evidence JSON independently of the
+builder from its T3 readback. Its `threadId` must match `--thread`. Use the
+observed `providerInstanceId`, `model`, `driverKind`, `reasoningEffort`,
+and `runtimeMode` when available. Supply `paid_free`, `lane`, and
+`session_id` only with independent evidence for those fields.
+
+An explicit `--db <path>` reads OpenCode metadata for the observed
+`session_id`. To inspect a known OpenCode session directly, use
+`--db <path> --session <id>` with `--readback`. OpenCode provides
+`providerID`, `modelID`, and `variant` from the latest assistant message's
+structured metadata. Missing field or mapping evidence yields an `UNKNOWN`
+warning. A known mismatch takes precedence over an unknown. Skill evidence
+is `PRESENT` for a completed DB skill tool part, `ABSENT` when no such part
+was found for a verified session, or `UNKNOWN` when no session was read.
+Output contains field names and verdicts only.
+
+Use the default warn-only mode for the first real run. After the rollout
+check, add `--enforce` to emit `DEFECT LANE_MISMATCH` and exit 1 on a known
+mismatch. Match and unknown exit 0 with distinct verdicts. Input or read
+errors exit 2. The orchestrator owns the observer input and the ledger
+entry that records a defect.
+
+### Aggregation
+
 `scripts/run_report.py` aggregates a ledger into a markdown report:
 
 - `total_runs`, `defects_by_class`, `catcher_split`, `owner_caught`

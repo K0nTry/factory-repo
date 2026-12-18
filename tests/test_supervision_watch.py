@@ -1,9 +1,12 @@
 import json
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 import supervision_watch
@@ -217,3 +220,135 @@ def test_state_file_loop_dedupes_across_restarts(tmp_path, capsys, monkeypatch):
     assert json.loads(state.read_text(encoding='utf-8')) == _EXPECTED
     assert main(argv) == 0
     assert capsys.readouterr().out == ''
+
+
+@pytest.fixture
+def lane_readback(tmp_path):
+    db = _fixture_db(tmp_path)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute('CREATE TABLE session_message(session_id TEXT, time_created INTEGER, data TEXT)')
+        for session, model in [('ses_run', 'fixture-model'), ('ses_done', 'wrong-model')]:
+            conn.execute('INSERT INTO session_message VALUES (?, ?, ?)', (session, NOW, json.dumps({
+                'role': 'assistant', 'providerID': 'fixture-provider', 'modelID': model,
+                'variant': 'medium', 'private': 'PRIVATE-MESSAGE-CONTENT',
+            })))
+        conn.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?)', (
+            'ses_run', 'tool', 1, json.dumps({
+                **_tool('skill', 'completed', key='name'), 'private': 'PRIVATE-SKILL-CONTENT',
+            }), NOW))
+        conn.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?)', (
+            'ses_done', 'text', 1, json.dumps(_tool('skill', 'completed')), NOW))
+    expected = tmp_path / 'expected.json'
+    expected.write_text(json.dumps({
+        'provider': 'fixture-provider', 'model': 'fixture-model', 'harness': 'opencode',
+        'effort': 'medium', 'permission': 'full-access', 'paid_free': 'paid', 'lane': 'U3b',
+    }), encoding='utf-8')
+    evidence = tmp_path / 'observer.json'
+
+    def command(session='ses_run', **overrides):
+        evidence.write_text(json.dumps({
+            'threadId': 't3-fixture', 'session_id': session, 'runtimeMode': 'full-access',
+            'driverKind': 'opencode', 'paid_free': 'paid', 'lane': 'U3b',
+            **overrides,
+        }), encoding='utf-8')
+        return ['--readback', str(expected), '--t3-evidence', str(evidence),
+                '--thread', 't3-fixture', '--db', str(db)]
+
+    return db, command
+
+
+def test_readback_mismatch_enforced(lane_readback):
+    _, command = lane_readback
+    result = subprocess.run(
+        [sys.executable, str(ROOT / 'scripts' / 'supervision_watch.py'),
+         *command('ses_done'), '--enforce'],
+        capture_output=True, text=True, encoding='utf-8', timeout=10,
+    )
+    assert result.returncode == 1
+    assert 'LANE_READBACK MISMATCH' in result.stdout
+    assert 'DEFECT LANE_MISMATCH fields=model' in result.stderr
+
+
+def test_readback_match(lane_readback, capsys):
+    _, command = lane_readback
+    assert main(command() + ['--enforce']) == 0
+    captured = capsys.readouterr()
+    assert 'LANE_READBACK MATCH' in captured.out
+    assert captured.err == ''
+
+
+def test_readback_unknown_mapping_and_metadata(lane_readback, capsys, monkeypatch):
+    _, command = lane_readback
+
+    def unexpected_open(*args, **kwargs):
+        pytest.fail('unmapped thread must not open the database')
+
+    monkeypatch.setattr(supervision_watch, '_open', unexpected_open)
+    assert main(command(None, model='fixture-model', providerInstanceId='fixture-provider',
+                        reasoningEffort='medium', paid_free=None, lane=None) + ['--enforce']) == 0
+    captured = capsys.readouterr()
+    assert 'LANE_READBACK UNKNOWN' in captured.out
+    assert 'mapping,paid_free,lane' in captured.err
+    assert 'SKILL_EVIDENCE UNKNOWN' in captured.out
+
+
+def test_readback_warns_before_enforcement(lane_readback, capsys):
+    _, command = lane_readback
+    assert main(command('ses_done', model='fixture-model')) == 0
+    captured = capsys.readouterr()
+    assert 'LANE_READBACK MISMATCH' in captured.out
+    assert 'WARN LANE_MISMATCH fields=model' in captured.err
+
+
+def test_readback_t3_model_mismatch_without_db(lane_readback, capsys):
+    _, command = lane_readback
+    args = command(None, model='wrong-model', providerInstanceId='fixture-provider',
+                   reasoningEffort='medium')[:-2]
+    assert main(args + ['--enforce']) == 1
+    captured = capsys.readouterr()
+    assert 'SKILL_EVIDENCE UNKNOWN' in captured.out
+    assert 'WARN LANE_UNKNOWN fields=mapping' in captured.err
+    assert 'DEFECT LANE_MISMATCH fields=model' in captured.err
+
+
+def test_readback_rejects_another_threads_evidence(lane_readback, capsys):
+    _, command = lane_readback
+    assert main(command(threadId='different-thread') + ['--enforce']) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert 'observer evidence thread does not match --thread' in captured.err
+
+
+@pytest.mark.parametrize(('session', 'status'), [('ses_run', 'PRESENT'), ('ses_done', 'ABSENT')])
+def test_readback_skills_from_db_only(lane_readback, capsys, session, status):
+    _, command = lane_readback
+    assert main(command(session, skills=['claimed-by-builder'])) == 0
+    captured = capsys.readouterr()
+    assert f'SKILL_EVIDENCE {status}' in captured.out
+    assert 'PRIVATE-' not in captured.out + captured.err
+    assert 'claimed-by-builder' not in captured.out + captured.err
+
+
+def test_readback_database_read_only(lane_readback, capsys, monkeypatch):
+    db, command = lane_readback
+    before = db.read_bytes()
+    connect = sqlite3.connect
+    connections = []
+
+    def read_only_connect(database, **kwargs):
+        assert database == f'{db.as_uri()}?mode=ro'
+        assert kwargs['uri'] is True
+        conn = connect(database, **kwargs)
+        connections.append(conn)
+        with pytest.raises(sqlite3.OperationalError, match='readonly'):
+            conn.execute('CREATE TABLE forbidden (id TEXT)')
+        conn.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK
+                            if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ)
+                            else sqlite3.SQLITE_DENY)
+        return conn
+
+    monkeypatch.setattr(supervision_watch.sqlite3, 'connect', read_only_connect)
+    assert main(command() + ['--enforce']) == 0
+    assert 'LANE_READBACK MATCH' in capsys.readouterr().out
+    assert len(connections) == 1
+    assert db.read_bytes() == before

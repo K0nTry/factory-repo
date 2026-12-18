@@ -7,6 +7,7 @@ part text/content is never printed. Missing db/tables -> exit 2.
 Loop mode (default): poll, print only per-session state transitions.
 --state-file PATH: persist {session_id: last_reported_state} as JSON so
 dedup survives restarts; corrupt/unreadable file warns and starts empty.
+--readback EXPECTED_JSON: compare lane evidence once and report field names.
 """
 import argparse
 import json
@@ -15,12 +16,18 @@ import sqlite3
 import sys
 import time
 from collections.abc import Mapping
+from contextlib import closing
 from pathlib import Path
 
 DEFAULT_DB = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
 SESSION_COLS = ("id", "title", "time_created", "time_updated", "time_idle", "idle_outcome")
 _OUTCOMES = {"failed": "FAILED", "succeeded": "FINISH", "interrupted": "INTERRUPTED"}
 _PART_LIMIT = 20
+_T3_FIELDS = {
+    "provider": "providerInstanceId", "model": "model", "harness": "driverKind",
+    "effort": "reasoningEffort", "permission": "runtimeMode", "paid_free": "paid_free",
+    "lane": "lane",
+}
 
 
 def _field(row, key, idx):
@@ -102,6 +109,106 @@ def _open(db_path):
     return conn
 
 
+def _readback_object(path, label):
+    try:
+        value = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ValueError(f"cannot read {label} JSON") from None
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return value
+
+
+def _observed(value):
+    return isinstance(value, str) and bool(value.strip()) and value.strip().upper() != "UNKNOWN"
+
+
+def _db_readback(conn, session_id):
+    if not conn.execute("SELECT id FROM session_v2 WHERE id=?", (session_id,)).fetchone():
+        return None
+    lane = {}
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_message'").fetchone():
+        rows = conn.execute(
+            "SELECT data FROM session_message WHERE session_id=? ORDER BY time_created DESC, rowid DESC",
+            (session_id,),
+        )
+        for _, data in _parts(row["data"] for row in rows):
+            if data.get("role") == "assistant":
+                lane.update(provider=data.get("providerID"), model=data.get("modelID"),
+                            effort=data.get("variant"))
+                break
+    return lane
+
+
+def _skill_evidence(conn, session_id):
+    rows = conn.execute("SELECT data FROM session_part WHERE session_id=? AND type='tool'", (session_id,))
+    for _, data in _parts(row["data"] for row in rows):
+        state = data.get("state")
+        if (data.get("tool") or data.get("name")) == "skill" and isinstance(state, Mapping):
+            if state.get("status") == "completed":
+                return "PRESENT"
+    return "ABSENT"
+
+
+def _lane_readback(args):
+    try:
+        expected = _readback_object(args.readback, "expected lane")
+        for field in _T3_FIELDS:
+            if not _observed(expected.get(field)):
+                raise ValueError(f"expected lane requires {field}")
+        if expected["paid_free"] not in ("paid", "free"):
+            raise ValueError("expected paid_free must be paid or free")
+
+        observed = []
+        session_id = args.sessions[0] if args.sessions else None
+        if args.t3_evidence:
+            evidence = _readback_object(args.t3_evidence, "observer evidence")
+            if evidence.get("threadId") != args.thread:
+                raise ValueError("observer evidence thread does not match --thread")
+            observed.append({field: evidence.get(key) for field, key in _T3_FIELDS.items()})
+            session_id = evidence.get("session_id")
+
+        mapped = _observed(session_id)
+        skills = "UNKNOWN"
+        if mapped and args.db:
+            with closing(_open(Path(args.db).expanduser().resolve())) as conn:
+                db_lane = _db_readback(conn, session_id)
+                mapped = db_lane is not None
+                if mapped:
+                    skills = _skill_evidence(conn, session_id)
+                    if not args.thread:
+                        db_lane["harness"] = "opencode"
+                    observed.append(db_lane)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except sqlite3.Error:
+        print("error: cannot read OpenCode lane evidence", file=sys.stderr)
+        return 2
+
+    unknown = [] if mapped else ["mapping"]
+    mismatches = []
+    for field in _T3_FIELDS:
+        values = [source.get(field) for source in observed if _observed(source.get(field))]
+        if field == "paid_free":
+            values = [value for value in values if value in ("paid", "free")]
+        if any(value != expected[field] for value in values):
+            mismatches.append(field)
+        elif not values:
+            unknown.append(field)
+
+    verdict = "MISMATCH" if mismatches else "UNKNOWN" if unknown else "MATCH"
+    print(f"LANE_READBACK {verdict}")
+    print(f"SKILL_EVIDENCE {skills}")
+    if unknown:
+        print(f"WARN LANE_UNKNOWN fields={','.join(unknown)}", file=sys.stderr)
+    if mismatches:
+        severity = "DEFECT" if args.enforce else "WARN"
+        print(f"{severity} LANE_MISMATCH fields={','.join(mismatches)}", file=sys.stderr)
+        return int(args.enforce)
+    return 0
+
+
 def _part_order(conn):
     cols = [r[1] for r in conn.execute("PRAGMA table_info(session_part)")]
     return "time_created DESC, rowid DESC" if "time_created" in cols else "rowid DESC"
@@ -157,7 +264,7 @@ def _save_state(path, state):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Supervision watcher over the OpenCode session db (read-only).")
-    ap.add_argument("--db", default=str(DEFAULT_DB), help="path to opencode.db")
+    ap.add_argument("--db", help="path to opencode.db")
     ap.add_argument("--once", action="store_true", help="print one snapshot and exit")
     ap.add_argument("--limit", type=int, default=20, help="most recent N sessions (default 20)")
     ap.add_argument("--session", action="append", default=[], dest="sessions", metavar="ID",
@@ -167,7 +274,22 @@ def main(argv=None):
                     dest="stall_after_sec", help="idle-outcome-None age over which a session is STALL (default 300)")
     ap.add_argument("--state-file", default=None, metavar="PATH",
                     help="persist last reported state per session to PATH (JSON); emit only on change vs persisted state")
+    ap.add_argument("--readback", metavar="EXPECTED_JSON", help="compare lane evidence once")
+    ap.add_argument("--thread", metavar="ID", help="T3 thread to verify during lane readback")
+    ap.add_argument("--t3-evidence", metavar="JSON", help="observer-supplied T3 lane evidence")
+    ap.add_argument("--enforce", action="store_true", help="fail lane readback on observed mismatches")
     args = ap.parse_args(argv)
+    if args.readback:
+        if args.state_file:
+            ap.error("--readback cannot be combined with --state-file")
+        if args.thread or args.t3_evidence:
+            if not (args.thread and args.t3_evidence) or args.sessions:
+                ap.error("T3 readback requires --thread and --t3-evidence; mapping comes from the evidence")
+        elif len(args.sessions) != 1 or not args.db:
+            ap.error("OpenCode readback requires one --session and an explicit --db")
+        return _lane_readback(args)
+    if args.thread or args.t3_evidence or args.enforce:
+        ap.error("lane evidence options require --readback")
     if args.limit < 1:
         ap.error("--limit must be >= 1")
     if args.interval < 0:
@@ -183,7 +305,7 @@ def main(argv=None):
             return 2
     last = _load_state(state_path) if state_path is not None else {}
 
-    db = Path(args.db).expanduser()
+    db = Path(args.db or DEFAULT_DB).expanduser()
     if not db.is_file():
         print(f"error: database not found: {db}", file=sys.stderr)
         return 2
