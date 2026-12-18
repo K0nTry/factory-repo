@@ -14,7 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ticket_lint import dispatch_field_errors, rules_errors, ticket_fields
+from ticket_lint import (NON_BUILDER_LANES, dispatch_field_errors, rules_errors,
+                         ticket_fields)
 
 DEFAULT_POLICY = Path(__file__).resolve().parent.parent / 'cost_policy.yaml'
 GUARD_SCRIPT = Path(__file__).resolve().parent / 'usage_picture.py'
@@ -158,8 +159,9 @@ def check(jobdir, wp, policy=None, guard_fn=None):
             skills = re.search(r'^Skills:[ \t]*([^\n]*)', header, re.M)
             if not skills or 'fable-loop' not in re.split(r'[,\s]+', skills[1].lower()):
                 field_errors.append('orchestrator requires Skills: fable-loop')
-        elif any(harness == name or harness.startswith(name + '-')
-                 for name in policy['forbidden_builder_harnesses']):
+        elif lane not in NON_BUILDER_LANES and any(
+                harness == name or harness.startswith(name + '-')
+                for name in policy['forbidden_builder_harnesses']):
             field_errors.append(f'builder harness {harness} is not allowed')
         reasons += field_errors
         reasons += rules_errors(text)
