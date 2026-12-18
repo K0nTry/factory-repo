@@ -61,6 +61,18 @@ Completed events give `DONE` or `ERROR` for failure text. Interruptions, cancell
 Other events can give `USAGE_HIT` or `BLOCKED`. Only running or working events can give `NONE` and unrecognized status falls back to `ERROR`.
 Malformed input exits 2. Event text and paths are kept private.
 
+Message policy for these markers:
+
+| Marker | Message Muse? | Content |
+|---|---|---|
+| `NONE` | No — stay silent | none |
+| `DONE` | Only then | result |
+| `QUESTION` (`PENDING-QUESTION`) | Only then | decision needed |
+| `BLOCKED` / `ERROR` | Only then | blocker |
+| `USAGE_HIT` | Only then | usage hit |
+
+Message Muse only on the marked rows, in at most three plain lines each; `NONE` is silent.
+
 For ongoing OpenCode polling of a mapped thread, run
 `python scripts/supervision_watch.py --thread <thread-id> --session <session-id>`
 with `--db <path>` if needed. Supply the same thread ID to every watcher for
@@ -76,6 +88,7 @@ and exits 2. A successful read restarts the failure count.
 Run `python scripts/supervision_watch.py --readback --ticket ticket.md --thread <thread-id> --t3-evidence observer.json`.
 Supply the matching `threadId` and observed `model`, `driverKind` (or `harness`), and `reasoningEffort` (or `variant`).
 These must match the ticket's `Model`, `Harness`, and `Effort`. Provide `providerInstanceId` (or `provider`) and `runtimeMode` (or `permission`) as observed fields.
+The readback compares harness/model/effort/role/permission when the ticket declares `Lane` and `Permission`: the observed role must match `Lane` and the observed permission must match `Permission`.
 The command reports verdicts and field names, plus the observed model's cost class (`-free` or `:free` means free).
 With `--enforce`, `MISMATCH` and `UNKNOWN` exit 1. Warn-only mode exits 0 and invalid input exits 2.
 
