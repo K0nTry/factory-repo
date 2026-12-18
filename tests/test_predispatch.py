@@ -30,6 +30,8 @@ def _ticket(job, wp, paid='no', approval='not-required', model=None, effort='max
     header = ''.join(f'{key}: {value}\n' for key, value in fields.items() if value is not None)
     path = tdir / f'{wp}.md'
     path.write_text(f'# {wp}\nMilestone: M1\n{header}{suffix}', encoding='utf-8')
+    if not (job / 'INTENT.md').exists():
+        _intent(job)
     return path
 
 
@@ -63,9 +65,10 @@ def _intent(job, missing=None):
     (job / 'INTENT.md').write_text(text, encoding='utf-8')
 
 
-@pytest.mark.parametrize('difficulty', ['M', 'L'])
+@pytest.mark.parametrize('difficulty', [None, 'S', 'M', 'L'])
 def test_missing_intent_blocks(tmp_path, difficulty):
     _ticket(tmp_path, 'WP-001', difficulty=difficulty)
+    (tmp_path / 'INTENT.md').unlink()
     assert predispatch.check(tmp_path, 'WP-001')[:2] == ('BLOCK', ['missing INTENT.md'])
 
 
@@ -85,9 +88,16 @@ def test_complete_intent_allows(tmp_path, difficulty):
     assert predispatch.check(tmp_path, 'WP-001')[:2] == ('ALLOW', [])
 
 
-def test_small_without_intent_allows(tmp_path):
+@pytest.mark.parametrize('headings_only', [False, True])
+def test_unfilled_intent_blocks(tmp_path, headings_only):
     _ticket(tmp_path, 'WP-001', difficulty='S')
-    assert predispatch.check(tmp_path, 'WP-001')[:2] == ('ALLOW', [])
+    text = (ROOT / 'templates' / 'intent.md').read_text(encoding='utf-8')
+    if headings_only:
+        text = '\n'.join(line for line in text.splitlines() if line.startswith('#'))
+    (tmp_path / 'INTENT.md').write_text(text, encoding='utf-8')
+    decision, reasons, _ = predispatch.check(tmp_path, 'WP-001')
+    assert decision == 'BLOCK'
+    assert reasons == [f'INTENT.md empty section: {name}' for name in INTENT_SECTIONS]
 
 
 def test_board_transition_requires_intent(tmp_path):
@@ -97,17 +107,36 @@ def test_board_transition_requires_intent(tmp_path):
     (tmp_path / 'PLAN.md').write_text(
         'Goal: ship the feature\nDone means: tests pass\nNot-count example: draft only\n',
         encoding='utf-8')
-    (tmp_path / 'STATE.md').write_text(
-        f'Goal confirmed hash: {compute_goal_hash(tmp_path)}\n'
-        'Goal confirmed at: 2026-01-01T00:00:00Z\n', encoding='utf-8')
-    command = [sys.executable, str(BOARD), 'transition', str(tmp_path), 'WP-001', 'RUNNING']
-    proc = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
+    state = tmp_path / 'STATE.md'
+    intent = tmp_path / 'INTENT.md'
+    intent.unlink()
+
+    def record_confirmation():
+        state.write_text(
+            f'Goal confirmed hash: {compute_goal_hash(tmp_path)}\n'
+            'Goal confirmed at: 2026-01-01T00:00:00Z\n', encoding='utf-8')
+
+    def transition():
+        command = [sys.executable, str(BOARD), 'transition', str(tmp_path), 'WP-001', 'RUNNING']
+        return subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
+
+    record_confirmation()
+    proc = transition()
     assert proc.returncode == 3 and 'PREDISPATCH BLOCK: missing INTENT.md' in proc.stderr
-    assert '| WP-001 | TODO |' in (tmp_path / 'BOARD.md').read_text(encoding='utf-8')
 
     template = (ROOT / 'templates' / 'intent.md').read_text(encoding='utf-8')
-    (tmp_path / 'INTENT.md').write_text(template, encoding='utf-8')
-    proc = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
+    intent.write_text(template, encoding='utf-8')
+    record_confirmation()
+    proc = transition()
+    assert proc.returncode == 3 and 'PREDISPATCH BLOCK: INTENT.md empty section:' in proc.stderr
+    assert '| WP-001 | TODO |' in (tmp_path / 'BOARD.md').read_text(encoding='utf-8')
+
+    _intent(tmp_path)
+    proc = transition()
+    assert proc.returncode == 2 and 'goal hash mismatch' in proc.stderr
+
+    record_confirmation()
+    proc = transition()
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert '| WP-001 | RUNNING |' in (tmp_path / 'BOARD.md').read_text(encoding='utf-8')
 
@@ -242,7 +271,7 @@ def test_paid_sol_medium_with_wave2_owner_approval(tmp_path):
     _board(tmp_path, [('WP-001', 'TODO', 0)])
     calls = []
     decision, reasons, _ = predispatch.check(
-        tmp_path, 'WP-001', harness='codex', guard_fn=_guard(0, calls))
+        tmp_path, 'WP-001', guard_fn=_guard(0, calls))
     assert (decision, reasons, calls) == ('ALLOW', [], [0])
 
 
@@ -251,19 +280,13 @@ def test_ember_orchestrator_with_fable_loop(tmp_path):
     assert predispatch.check(tmp_path, 'WP-001')[:2] == ('ALLOW', [])
 
 
-@pytest.mark.parametrize(('declared', 'selected', 'reason'), [
-    ('pi', None, 'builder harness pi is not allowed'),
-    ('codex', 'pi', 'builder harness pi is not allowed'),
-    ('codex', 'opencode', 'selected harness differs from ticket Harness'),
-])
-def test_builder_harness_block(tmp_path, declared, selected, reason):
-    _ticket(tmp_path, 'WP-001', harness=declared, lane='U1')
+@pytest.mark.parametrize('harness', ['pi', 'pi-coding-agent', 'PI-Coding-Agent'])
+def test_builder_harness_block(tmp_path, harness):
+    _ticket(tmp_path, 'WP-001', harness=harness, lane='U1')
     command = [sys.executable, str(PREDISPATCH), str(tmp_path), 'WP-001']
-    if selected is not None:
-        command.extend(['--harness', selected])
     proc = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 3 and proc.stdout.startswith('BLOCK WP-001:')
-    assert reason in proc.stdout
+    assert f"builder harness {harness.lower()} is not allowed" in proc.stdout
 
 
 @pytest.mark.parametrize('skills', [None, 'unlazy', 'fable-loop-disabled'])
@@ -274,7 +297,7 @@ def test_orchestrator_without_fable_loop_blocks(tmp_path, skills):
 
 
 def test_two_active_qwen_lanes_block(tmp_path):
-    _ticket(tmp_path, 'WP-001', lane='U1', model='opencode/qwen3-coder')
+    _ticket(tmp_path, 'WP-001', lane='U1', model='opencode/qwen3-coder-free')
     _ticket(tmp_path, 'WP-002', lane='U2', model='openrouter/Qwen/qwen3-coder:free')
     _ticket(tmp_path, 'WP-003', lane='U3')
     _board(tmp_path, [('WP-001', 'RUNNING', 0), ('WP-002', 'VERIFY', 0),
@@ -285,10 +308,24 @@ def test_two_active_qwen_lanes_block(tmp_path):
 
 def test_qwen_dispatch_counts_candidate_and_ignores_finished_lanes(tmp_path):
     for wp in ('WP-001', 'WP-002'):
-        _ticket(tmp_path, wp, lane=wp, model='opencode/qwen3-coder')
+        _ticket(tmp_path, wp, lane=wp, model='opencode/qwen3-coder-free')
     for status, expected in (('RUNNING', 'BLOCK'), ('DONE', 'ALLOW')):
         _board(tmp_path, [('WP-001', status, 0), ('WP-002', 'TODO', 0)])
         assert predispatch.check(tmp_path, 'WP-002')[0] == expected
+
+
+def test_dispatch_uses_model_and_harness_lists_from_policy(tmp_path):
+    _ticket(tmp_path, 'WP-001', model='vendor/custom-v1:free')
+    _ticket(tmp_path, 'WP-002', model='vendor/custom-v2-free', harness='local-agent')
+    _board(tmp_path, [('WP-001', 'RUNNING', 0), ('WP-002', 'TODO', 0)])
+    policy_path = tmp_path / 'policy.yaml'
+    policy_path.write_text('single_lane_models: [custom]\n'
+                           'forbidden_builder_harnesses: [local]\n', encoding='utf-8')
+    assert predispatch.check(tmp_path, 'WP-002')[:2] == ('ALLOW', [])
+    decision, reasons, _ = predispatch.check(tmp_path, 'WP-002', policy=policy_path)
+    assert decision == 'BLOCK'
+    assert reasons == ['builder harness local-agent is not allowed',
+                       'more than one active custom lane on BOARD including this dispatch']
 
 
 @pytest.mark.parametrize('missing', ['Harness', 'Lane', 'Model', 'Effort', 'Paid', 'Approval'])
@@ -308,13 +345,14 @@ def test_missing_dispatch_field_blocks(tmp_path, missing):
     ({'paid': 'yes', 'approval': 'not_required_with_reason: waived'}, 'Paid=yes without Approval'),
     ({'paid': 'yes', 'approval': 'approved', 'model': 'opencode/muse-ember-1.1-free'},
      'Paid=yes disagrees with free Model'),
+    ({'paid': 'yes', 'approval': 'approved', 'model': 'openrouter/model:FREE'},
+     'Paid=yes disagrees with free Model'),
 ])
 def test_inconsistent_dispatch_field_blocks(tmp_path, overrides, reason):
     _ticket(tmp_path, 'WP-001', **overrides)
     calls = []
     decision, reasons, _ = predispatch.check(
-        tmp_path, 'WP-001', policy={**predispatch.DEFAULTS, 'paid_requires_approval': False},
-        guard_fn=_guard(0, calls))
+        tmp_path, 'WP-001', guard_fn=_guard(0, calls))
     assert decision == 'BLOCK' and reason in reasons
     assert calls == []
 
@@ -325,3 +363,23 @@ def test_conflicting_model_declarations_block(tmp_path):
     path.write_text(text, encoding='utf-8')
     decision, reasons, _ = predispatch.check(tmp_path, 'WP-001')
     assert decision == 'BLOCK' and 'duplicate Model' in reasons
+
+
+def test_paid_model_declared_free_blocks_and_runs_guard(tmp_path):
+    _ticket(tmp_path, 'WP-001', model='gpt-6.2-sol', paid='no')
+    calls = []
+    decision, reasons, _ = predispatch.check_and_log(
+        tmp_path, 'WP-001', guard_fn=_guard(3, calls))
+    assert decision == 'BLOCK'
+    assert 'Paid=no disagrees with paid Model' in reasons
+    assert 'usage guard BLOCK' in reasons
+    assert calls == [3]
+    assert 'paid=yes' in (tmp_path / 'predispatch.log').read_text(encoding='utf-8')
+
+
+def test_mislabeled_active_paid_model_counts_toward_limit(tmp_path):
+    _ticket(tmp_path, 'WP-001', model='gpt-6.2-sol', paid='no')
+    _ticket(tmp_path, 'WP-002', paid='yes', approval='approved')
+    _board(tmp_path, [('WP-001', 'RUNNING', 0), ('WP-002', 'TODO', 0)])
+    decision, reasons, _ = predispatch.check(tmp_path, 'WP-002', guard_fn=lambda: 0)
+    assert (decision, reasons) == ('BLOCK', ['max_concurrent_paid reached (1/1)'])

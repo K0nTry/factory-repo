@@ -64,7 +64,7 @@ def rules_errors(text):
     return [] if block == canonical_rules() else ['Rules differs from canonical template']
 
 
-def dispatch_field_errors(text, require_approval=True, allow_waiver=True):
+def dispatch_field_errors(text, require_approval=True):
     """Missing or invalid dispatch field errors, without a name prefix."""
     f = ticket_fields(text)
     errors = []
@@ -91,10 +91,6 @@ def dispatch_field_errors(text, require_approval=True, allow_waiver=True):
     if require_approval and (f['Paid'] or '').lower() == 'yes':
         v = (f['Approval'] or '').strip().lower()
         approved_rest = v[len('approved'):].strip(' :') if v.startswith('approved') else ''
-        nwr = 'not_required_with_reason'
-        nwr_rest = v[len(nwr):].strip() if v.startswith(nwr) else ''
-        nwr_ok = (allow_waiver and nwr_rest[:1] in (':', '-')
-                  and bool(nwr_rest[1:].strip()))
         owner_approved = re.fullmatch(
             r'owner-approved-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*', v)
         if v == 'approved' or owner_approved or (
@@ -102,7 +98,7 @@ def dispatch_field_errors(text, require_approval=True, allow_waiver=True):
             pass
         elif v == 'rejected' or v.startswith('rejected:'):
             errors.append('Approval rejected')
-        elif not nwr_ok:
+        else:
             errors.append('Paid=yes without Approval')
     return errors
 

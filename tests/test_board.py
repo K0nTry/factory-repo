@@ -28,6 +28,12 @@ def _write_goal_request(job):
     req = job / 'GOAL-REQUEST.md'
     if not req.exists():
         req.write_text(_GOAL_REQUEST, encoding='utf-8')
+    intent = job / 'INTENT.md'
+    if not intent.exists():
+        headings = (ROOT / 'templates' / 'intent.md').read_text(encoding='utf-8').splitlines()
+        intent.write_text('\n'.join(f'{line}\n\nAgreed details.\n'
+                                    for line in headings if line.startswith('## ')),
+                          encoding='utf-8')
 
 
 def _ticket(job, wp, deps='none', may=('src/a.py',), gate='python -m pytest -q',
@@ -698,7 +704,7 @@ def _fresh_stamp():
     return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def test_confirm_goal_happy_hash_and_drift_on_request_and_done_means(tmp_path):
+def test_confirm_goal_happy_hash_and_drift_on_request_plan_and_intent(tmp_path):
     job = tmp_path / 'job'
     _ticket(job, 'WP-001')
     _init(job)
@@ -706,7 +712,8 @@ def test_confirm_goal_happy_hash_and_drift_on_request_and_done_means(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
     expected = hashlib.sha256(
         (job / 'GOAL-REQUEST.md').read_bytes() + b'\n'
-        + '\n'.join(_GOAL_LINES).encode('utf-8')).hexdigest()
+        + '\n'.join(_GOAL_LINES).encode('utf-8') + b'\n'
+        + (job / 'INTENT.md').read_bytes()).hexdigest()
     assert proc.stdout.strip() == f'GOAL CONFIRMED {expected[:12]}'
     state = (job / 'STATE.md').read_text(encoding='utf-8')
     assert f'Goal confirmed hash: {expected}' in state
@@ -725,6 +732,13 @@ def test_confirm_goal_happy_hash_and_drift_on_request_and_done_means(tmp_path):
     proc = _run('plan', job, '--slots', '1')
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert 'GOAL GATE:' in proc.stderr and 'DISPATCH' not in proc.stdout
+
+    _confirm_goal(job)
+    intent = job / 'INTENT.md'
+    intent.write_text(intent.read_text(encoding='utf-8') + 'New gate.\n', encoding='utf-8')
+    proc = _run('plan', job, '--slots', '1')
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert 'goal hash mismatch' in proc.stderr and 'DISPATCH' not in proc.stdout
 
 
 def test_plan_refuses_missing_request_unconfirmed_and_drifted(tmp_path):

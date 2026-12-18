@@ -38,7 +38,7 @@ def test_flow_headings():
     assert len(text.splitlines()) <= 215
     headings = [line[3:].strip() for line in text.splitlines() if line.startswith('## ')]
     assert headings == [
-        'Owner', 'Supervisor (Muse)', 'New project', 'Architect', 'Orchestrator',
+        'Owner', 'Supervisor', 'New project', 'Architect', 'Orchestrator',
         'Ticket split', 'Streaming split', 'Amendment rules', 'Builder', 'Verify',
         'Retry and stop', 'Job close promotion', 'Delivery', 'External judgment', 'Cost',
     ]
@@ -202,21 +202,16 @@ def test_licence_notice_not_distributed():
     assert 'licence decision pending' in text.lower()
 
 
-def test_ember_recovery_and_gate_contract():
+def test_recovery_and_gate_contract():
     text = (ROOT / 'core' / 'flow.md').read_text(encoding='utf-8')
     for phrase in (
-        'swap the model in the same thread',
-        'qwen never stays in a long loaded thread',
-        'fresh short handoff or another model',
-        'as a notification, not a gate',
-        "resume from STATE's Next",
-        'ordinary and hard gates',
-        'with evidence',
-        'approval-required lane',
-        'confirm-goal stays owner-run',
-        'never self-confirm',
-        'the intent card',
-        'goal ambiguity or a very hard gate',
+        'rotating models under the cost policy',
+        'notify the owner of usage hits',
+        "resume interruptions from STATE's Next",
+        "Goal confirmation is the owner's alone",
+        'must not self-confirm',
+        'requires each of the seven sections',
+        'verify the actual harness by readback',
     ):
         assert phrase in text, phrase
 

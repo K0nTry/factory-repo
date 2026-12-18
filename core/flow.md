@@ -9,9 +9,9 @@ Gives the goal and the target project folder. Decides only at gates and
 exceptions: scope changes, cost outside the plan, a stop that changes direction.
 Never in technical gates, never asked to relay, never given a raw diff.
 Done when the goal is stated in one plain paragraph and the folder is named.
-- Goal confirmation is the owner's alone (never an agent's): owner writes `runs/<job>/GOAL-REQUEST.md` (verbatim request) and fills job-level PLAN lines `Goal:`, `Done means:`, `Not-count example:`, then runs `python scripts/board.py confirm-goal runs/<job>`; it records `Goal confirmed hash:` + `Goal confirmed at:` in STATE.md.
+- Goal confirmation is the owner's alone (never an agent's): owner writes `runs/<job>/GOAL-REQUEST.md` (verbatim request) and fills job-level PLAN lines `Goal:`, `Done means:`, `Not-count example:`, reviews the completed job `INTENT.md`, then runs `python scripts/board.py confirm-goal runs/<job>`; it records `Goal confirmed hash:` + `Goal confirmed at:` in STATE.md.
 
-## Supervisor (Muse)
+## Supervisor
 
 Front end and translator for the owner. Sets scope, invariants, success
 criteria, cost and hard limits before work starts, and writes them into STATE.
@@ -68,7 +68,7 @@ never fixes code.
    STATE. Order: reconcile -> plan -> transition to RUNNING before dispatch -> verify transitions (accept VERIFY->DONE, reject VERIFY->TODO/BLOCKED with Attempt+1 releasing locks). Do not poll; act on the completion notification.
 5. Verify each Return as its own stage (see Verify); accept, reject, or stop.
 6. Goal gate: `board.py init --plan`, `board.py plan` and transition to RUNNING refuse unconfirmed or drifted (hash mismatch) goals — agents must not self-confirm. Supervision: `board.py reconcile` and `board.py status` print `SUPERVISION LOST` and exit nonzero when RUNNING rows exist and the STATE heartbeat is older than 30 minutes; `reconcile` also frees those rows (no Return) back to TODO with Attempt+1.
-- Recovery and gates: on usage or provider failure, swap the model in the same thread; qwen never stays in a long loaded thread — use a fresh short handoff or another model; a usage hit notifies the owner immediately as a notification, not a gate. After an interruption or T3 restart, resume from STATE's Next. The supervisor (Muse) decides ordinary and hard gates with evidence; Ember never opens approval-required lanes in unsupervised runs. Confirm-goal boundary: confirm-goal stays owner-run (board.py, owner action) and agents never self-confirm; the supervisor records the confirmation only from the intent card, and the owner is asked only for goal ambiguity or a very hard gate.
+- Recover from usage or provider failure by rotating models under the cost policy, notify the owner of usage hits, and resume interruptions from STATE's Next.
 Done when every package in the plan is accepted or stopped with a reason.
 
 ## Ticket split
@@ -90,8 +90,8 @@ Splitting streams; the board is complete before the tickets are.
   PLAN creates every WP TODO row immediately. Ticket is derived
   (MISSING/LINTED/STALE), script-computed, never hand-set.
 - Dispatch READY tickets as they arrive: TODO + deps DONE + Ticket LINTED + no lock collision + free slot/verify capacity.
-  Before RUNNING, predispatch requires `Difficulty: M` or `Difficulty: L` tickets to have all seven headings from
-  `templates/intent.md` in the job's `INTENT.md`. Small and legacy tickets can dispatch without the card.
+  Before RUNNING, predispatch requires each of the seven sections from
+  `templates/intent.md` to have content in `INTENT.md`. After launch, verify the actual harness by readback.
 - Parallel WPs need distinct `Gate resource:` names in the PLAN, copied
   verbatim into tickets; no explicit resource + pytest/unittest gate derives
   shared `test-suite`, so they serialize by design.

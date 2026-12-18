@@ -164,7 +164,9 @@ def test_paid_yes_fake_approval_blocked():
 
 def test_approval_enum():
     for approval in ('n/a', 'N/A', 'none', 'pending', '', 'not-required',
-                     'not_required_with_reason', 'owner-2026-12-16'):
+                     'not_required_with_reason', 'owner-2026-12-16',
+                     'not_required_with_reason: owner waived',
+                     'not_required_with_reason-owner waived'):
         errs = lint(PLAN_TEXT,
                     {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
                     [], [])
@@ -175,9 +177,7 @@ def test_approval_enum():
     assert 't.md: Approval rejected' in errs, errs
     for approval in ('approved', 'approved: owner-2026-12-16',
                      'approved owner-2026-12-16',
-                     'owner-approved-2026-12-18-sol-medium-wave2',
-                     'not_required_with_reason: owner waived',
-                     'not_required_with_reason-owner waived'):
+                     'owner-approved-2026-12-18-sol-medium-wave2'):
         errs = lint('C-01: one\n',
                     {'t.md': _ticket(fields=_fields(paid='yes', approval=approval))},
                     [], [])

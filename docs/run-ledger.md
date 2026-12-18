@@ -13,10 +13,7 @@ Each record carries the `REQUIRED_FIELDS` of `scripts/run_ledger.py`:
 `role`, `gate_verdict`, `gate_checks`, `approval`, `claims`,
 `proof_artifacts`, `outcome` (`DONE` / `failed` / `bounced`),
 `bounce_count`, `defects`, `owner_interventions`, plus the optional
-`components_invoked` (defaults to `[]`) and `stack_fingerprint`
-(defaults to `None`; a stable string naming the harness/model/toolchain
-stack, so metrics can be grouped per stack). `started_at` and
-`ended_at` are required fields.
+`components_invoked` (defaults to `[]`).
 
 Append with `append_record`, read with `read_records`, both in
 `scripts/run_ledger.py`. Invalid records are refused before anything is
@@ -33,18 +30,6 @@ Each entry in a record's `defects` list is one defect:
 - `repeat_of` — `null`, or the id of the earlier defect it repeats.
 - `fence_status` — `fenced`, `provisional` or `unfenced` (see below).
 - `cause` — free text: why it happened. `defect_id` is optional.
-
-`seed_defect_log` in `scripts/run_ledger.py` seeds the known defect
-classes into a defect log once: the 2026-12-16 baseline
-(`FALSE_CLAIM`, `OMITTED_RULES`, `APPROVAL_AMBIGUITY`,
-`UNPLUGGED_COMPONENT`, all `fenced`) plus the WP-01 hardening classes
-seeded 2026-12-18 (`WRONG_HARNESS`, `PARALLEL_QWEN`, `LANE_MISMATCH`,
-`SILENT_EVENT`, `BELOW_BAR_PROGRESS`, `OVER_ESCALATION`,
-`RECOVERY_LOST`, all `provisional` — see
-`NEW_DEFECT_CLASSES`/`DEFECT_CLASSES` in `scripts/run_ledger.py`).
-Baseline incidents from Package B are **not** recorded: no Package B
-incident source was available to this unit, and none were invented.
-The seed-line format would carry them safely if a source appears.
 
 ## Fences
 
@@ -65,9 +50,6 @@ can ship. One line per fence:
 - `UNPLUGGED_COMPONENT` — `scripts/wiring_check.py`: a component that
   is defined but never invoked fails the wiring check, so the run
   cannot close as `DONE` with dead code inside.
-
-The seven WP-01 classes above have no fence yet: they stay
-`provisional` until the promotion rule below is met for each.
 
 ## Report
 
@@ -144,9 +126,7 @@ entry that records a defect.
 Run it with `python scripts/run_report.py <ledger.jsonl>`: it prints
 `This run` (the last record) and `Previous runs` (the aggregate of all
 the rest), rates to 2 decimals. A missing ledger file exits 2.
-`defects_by_class` counts only classes present in run records; seed-only
-defect lines are skipped, so a class shows in the report only once a run
-record carries it in its `defects` list.
+`defects_by_class` counts classes found in run records.
 
 ## Νέο σφάλμα → fence
 

@@ -530,6 +530,10 @@ def compute_goal_hash(jobdir):
         raise ValueError(err)
     payload = (job / 'GOAL-REQUEST.md').read_bytes() + b'\n' \
         + '\n'.join(lines).encode('utf-8')
+    try:
+        payload += b'\n' + (job / 'INTENT.md').read_bytes()
+    except FileNotFoundError:
+        pass
     return hashlib.sha256(payload).hexdigest()
 
 
@@ -553,7 +557,7 @@ def goal_gate_error(jobdir):
         return 'STATE.md lacks Goal confirmed at'
     if values['Goal confirmed hash'] != compute_goal_hash(job):
         return ('goal hash mismatch (drift): Goal confirmed hash does not match '
-                'GOAL-REQUEST.md and PLAN.md goal lines')
+                'GOAL-REQUEST.md, PLAN.md goal lines and INTENT.md')
     return None
 
 

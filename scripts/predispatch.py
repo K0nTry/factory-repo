@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Predispatch gate: no dispatch without ticket fields, policy, paid approval.
 
-Checks the ticket's dispatch fields, harness and lane, the intent card for
-medium and large work, cost_policy.yaml, concurrent paid and qwen work on
-BOARD.md, the attempt cap,
+Checks dispatch fields, the declared harness and lane, the job intent card,
+cost_policy.yaml, concurrent work on BOARD.md, the attempt cap,
 and — for paid tickets only — `usage_picture.py --guard` (BLOCK or UNKNOWN
 stops paid dispatch). Prints ALLOW or BLOCK with reasons; exit 0 on ALLOW,
 3 on BLOCK. Every check appends one auditable line to the job's
@@ -22,7 +21,8 @@ GUARD_SCRIPT = Path(__file__).resolve().parent / 'usage_picture.py'
 INTENT_SECTIONS = ('Owner words', 'Goal', 'Bar', 'Must not change', 'Speed and cost',
                    'Proof of done', 'Gates')
 DEFAULTS = {
-    'paid_requires_approval': True,
+    'single_lane_models': [],
+    'forbidden_builder_harnesses': [],
     'max_concurrent_paid': 1,
     'max_attempts': 2,
     'usage_guard_block_stops_paid': True,
@@ -31,15 +31,19 @@ DEFAULTS = {
 
 
 def load_policy(path=None):
-    """Flat `key: value` YAML subset (bool/int/str); defaults under file values."""
+    """Flat YAML subset with inline lists; file values override defaults."""
     path = Path(path) if path else DEFAULT_POLICY
     policy = dict(DEFAULTS)
     for line in path.read_text(encoding='utf-8').splitlines():
-        m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*):\s*(\S+)\s*$', line)
+        m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*):\s*(.+?)\s*$', line)
         if not m:
             continue
         key, raw = m.groups()
-        if raw == 'true':
+        if isinstance(DEFAULTS.get(key), list):
+            if not re.fullmatch(r'\[\s*(?:[\w.-]+\s*(?:,\s*[\w.-]+\s*)*)?\]', raw):
+                raise ValueError(f'{key} must be an inline list of names')
+            value = [name.strip().lower() for name in raw[1:-1].split(',') if name.strip()]
+        elif raw == 'true':
             value = True
         elif raw == 'false':
             value = False
@@ -93,8 +97,8 @@ def _active_ticket_fields(jobdir, rows, exclude_wp):
             yield ticket_fields(text)
 
 
-def _is_qwen(fields):
-    return bool(re.search(r'(?<![a-z0-9])qwen', fields['Model'] or '', re.I))
+def _is_paid(model):
+    return bool(model) and not model.lower().endswith(('-free', ':free'))
 
 
 def _run_guard():
@@ -112,13 +116,24 @@ def _intent_errors(jobdir):
         return ['missing INTENT.md']
     except (OSError, UnicodeError):
         return ['INTENT.md unreadable']
-    headings = set(re.findall(r'^##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$', text, re.M))
-    return [f'INTENT.md missing section: {name}' for name in INTENT_SECTIONS
-            if name not in headings]
+    sections = {}
+    section = None
+    for line in text.splitlines():
+        heading = re.fullmatch(r'(#{1,2})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*', line)
+        if heading:
+            section = heading[2] if heading[1] == '##' else None
+            if section in INTENT_SECTIONS:
+                sections.setdefault(section, False)
+        elif section in sections:
+            body = re.sub(r'^(?:[-+*>]|\d+[.)])\s+', '', line.strip())
+            if body and not body.startswith(('<', '#')):
+                sections[section] = True
+    return [f'INTENT.md {"empty" if name in sections else "missing"} section: {name}'
+            for name in INTENT_SECTIONS if not sections.get(name)]
 
 
-def check(jobdir, wp, policy=None, guard_fn=None, harness=None):
-    """Return (decision, reasons, fields), checking the host's harness if supplied."""
+def check(jobdir, wp, policy=None, guard_fn=None):
+    """Return (decision, reasons, fields) for the ticket's declared dispatch."""
     jobdir = Path(jobdir)
     reasons = []
     fields = ticket_fields('')
@@ -134,36 +149,38 @@ def check(jobdir, wp, policy=None, guard_fn=None, harness=None):
         reasons.append('missing ticket')
     else:
         fields = ticket_fields(text)
-        field_errors = dispatch_field_errors(text, allow_waiver=False)
-        if (fields['Difficulty'] or '').upper() in ('M', 'L'):
-            field_errors.extend(_intent_errors(jobdir))
-        declared_harness = (fields['Harness'] or '').lower()
-        selected_harness = declared_harness if harness is None else harness.strip().lower()
+        field_errors = dispatch_field_errors(text)
+        field_errors.extend(_intent_errors(jobdir))
+        harness = (fields['Harness'] or '').lower()
         lane = (fields['Lane'] or '').lower()
         if lane == 'orchestrator':
             header = text.partition('\nRules:')[0]
             skills = re.search(r'^Skills:[ \t]*([^\n]*)', header, re.M)
             if not skills or 'fable-loop' not in re.split(r'[,\s]+', skills[1].lower()):
                 field_errors.append('orchestrator requires Skills: fable-loop')
-        elif 'pi' in (declared_harness, selected_harness):
-            field_errors.append('builder harness pi is not allowed')
-        if declared_harness and selected_harness != declared_harness:
-            field_errors.append('selected harness differs from ticket Harness')
-        if ((fields['Paid'] or '').lower() == 'yes'
-                and (fields['Model'] or '').lower().endswith('-free')):
-            field_errors.append('Paid=yes disagrees with free Model')
+        elif any(harness == name or harness.startswith(name + '-')
+                 for name in policy['forbidden_builder_harnesses']):
+            field_errors.append(f'builder harness {harness} is not allowed')
         reasons += field_errors
         reasons += rules_errors(text)
     rows = _board_rows(jobdir)
     active_fields = list(_active_ticket_fields(jobdir, rows, wp))
-    if sum(_is_qwen(active) for active in active_fields) + _is_qwen(fields) > 1:
-        reasons.append('more than one active qwen lane on BOARD including this dispatch')
+    for name in policy['single_lane_models']:
+        pattern = re.compile(rf'(?<![a-z0-9]){re.escape(name)}', re.I)
+        count = sum(bool(pattern.search(active['Model'] or ''))
+                    for active in [*active_fields, fields])
+        if count > 1:
+            reasons.append(f'more than one active {name} lane on BOARD including this dispatch')
     row = rows.get(wp)
     if row and row['attempt'] >= int(policy['max_attempts']):
         reasons.append(f"attempt cap reached ({row['attempt']}/{policy['max_attempts']})")
-    paid = (fields['Paid'] or '').lower() == 'yes'
-    if paid and not field_errors:
-        running = sum((active['Paid'] or '').lower() == 'yes' for active in active_fields)
+    paid = _is_paid(fields['Model'])
+    declared_paid = (fields['Paid'] or '').lower()
+    if fields['Model'] and declared_paid in ('yes', 'no') and paid != (declared_paid == 'yes'):
+        reasons.append(f'Paid={declared_paid} disagrees with {"paid" if paid else "free"} Model')
+    # A paid model's false free declaration still goes through the usage guard.
+    if paid and (not field_errors or declared_paid == 'no'):
+        running = sum(_is_paid(active['Model']) for active in active_fields)
         if running >= int(policy['max_concurrent_paid']):
             reasons.append(
                 f"max_concurrent_paid reached ({running}/{policy['max_concurrent_paid']})")
@@ -182,16 +199,17 @@ def check(jobdir, wp, policy=None, guard_fn=None, harness=None):
 def _append_log(log_path, wp, fields, decision, reasons):
     clean = lambda v: str(v).replace('|', '/').replace('\n', ' ').strip() or '-'
     stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    line = (f"{stamp} ticket={clean(wp)} model={clean(fields['Model'] or '-')}"
-            f" paid={clean((fields['Paid'] or '-').lower())} decision={decision}"
+    model = fields['Model']
+    paid = ('yes' if _is_paid(model) else 'no') if model else '-'
+    line = (f"{stamp} ticket={clean(wp)} model={clean(model or '-')}"
+            f" paid={paid} decision={decision}"
             f" reasons={clean('; '.join(reasons) or '-')}\n")
     with open(log_path, 'a', encoding='utf-8') as fh:
         fh.write(line)
 
 
-def check_and_log(jobdir, wp, policy=None, guard_fn=None, log_path=None, harness=None):
-    decision, reasons, fields = check(jobdir, wp, policy=policy, guard_fn=guard_fn,
-                                      harness=harness)
+def check_and_log(jobdir, wp, policy=None, guard_fn=None, log_path=None):
+    decision, reasons, fields = check(jobdir, wp, policy=policy, guard_fn=guard_fn)
     target = Path(log_path) if log_path else Path(jobdir) / 'predispatch.log'
     try:
         _append_log(target, wp, fields, decision, reasons)
@@ -207,10 +225,9 @@ def main(argv=None):
     parser.add_argument('wp')
     parser.add_argument('--policy', default=None)
     parser.add_argument('--log', default=None)
-    parser.add_argument('--harness', help='Harness selected for the dispatch')
     args = parser.parse_args(argv)
     decision, reasons, _fields = check_and_log(
-        Path(args.jobdir), args.wp, policy=args.policy, log_path=args.log, harness=args.harness)
+        Path(args.jobdir), args.wp, policy=args.policy, log_path=args.log)
     if decision == 'ALLOW':
         print(f'ALLOW {args.wp}')
         return 0

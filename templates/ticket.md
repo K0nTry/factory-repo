@@ -10,6 +10,7 @@ Model: opencode/muse-ember-1.1-free
 Effort: max
 Paid: no
 Approval: not-required
+Use Paid: no for models ending in -free or :free. All other models require Paid: yes and explicit approval.
 Depends on: none
 May touch:
 - path/to/file

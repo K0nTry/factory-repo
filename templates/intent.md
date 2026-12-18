@@ -1,5 +1,7 @@
 # Intent
 
+Replace each placeholder with at least one line of content before goal confirmation.
+
 ## Owner words
 
 <Record the owner's request verbatim.>
