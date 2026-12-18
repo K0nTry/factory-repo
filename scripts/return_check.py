@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ticket_lint import check_ids, may_touch
+from ticket_lint import canonical_rules, check_ids, may_touch, rules_block
 
 FIELDS = ["STATUS", "Attempt", "Identity", "Skills", "Commits",
           "Gate", "Checks", "Files", "UNCHECKED", "Notes"]
@@ -53,6 +53,12 @@ def check(ticket_text, return_text, actual_files=None, base_dir=None):
         reasons.append("Raw template text left: WP-000")
     if "missing" in values["Skills"].lower():
         reasons.append("Skills report contains missing")
+    if rules_block(ticket_text) == canonical_rules() and status == "PASS":
+        skills = values["Skills"]
+        if re.search(r"\bgsd=lite\b", skills):
+            reasons.append("GSD-lite forbidden: lane stop")
+        elif not re.search(r"\bgsd=core:\S+", skills):
+            reasons.append("GSD load proof missing: lane stop")
 
     files = set(re.findall(r"^- (.+)$", values["Files"], re.M))
     outside = sorted(files - set(may_touch(ticket_text)))
