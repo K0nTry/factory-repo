@@ -89,9 +89,9 @@ Splitting streams; the board is complete before the tickets are.
 - `python scripts/board.py init runs/<job> --plan <PLAN.md>` from the locked
   PLAN creates every WP TODO row immediately. Ticket is derived
   (MISSING/LINTED/STALE), script-computed, never hand-set.
-- When a ticket file lands and lints (Ticket LINTED), its WP is READY and
-  can dispatch while later WPs are still split-pending: dispatch only TODO +
-  deps DONE + Ticket LINTED + no lock collision + free slot/verify capacity.
+- Dispatch READY tickets as they arrive: TODO + deps DONE + Ticket LINTED + no lock collision + free slot/verify capacity.
+  Before RUNNING, predispatch requires `Difficulty: M` or `Difficulty: L` tickets to have all seven headings from
+  `templates/intent.md` in the job's `INTENT.md`. Small and legacy tickets can dispatch without the card.
 - Parallel WPs need distinct `Gate resource:` names in the PLAN, copied
   verbatim into tickets; no explicit resource + pytest/unittest gate derives
   shared `test-suite`, so they serialize by design.

@@ -135,6 +135,14 @@ def test_invalid_effort_and_paid():
     assert 't.md: missing Model' in errs
 
 
+def test_invalid_or_duplicate_difficulty():
+    for fields, reason in [('Difficulty: XL\n', 'invalid Difficulty: XL'),
+                           ('Difficulty:\n', 'invalid Difficulty: (empty)'),
+                           ('Difficulty: S\nDifficulty: M\n', 'duplicate Difficulty')]:
+        errs = lint('C-01: one\n', {'t.md': _ticket(fields=FIELDS + fields)}, [], [])
+        assert errs == [f't.md: {reason}']
+
+
 def test_paid_yes_requires_approval():
     errs = lint(PLAN_TEXT,
                 {'t.md': _ticket(fields=_fields(paid='yes', approval='not-required'))},

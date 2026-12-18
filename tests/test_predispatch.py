@@ -5,16 +5,20 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 import predispatch
+from board import compute_goal_hash
 from ticket_lint import canonical_rules
 
 ROOT = Path(__file__).resolve().parent.parent
 PREDISPATCH = ROOT / 'scripts' / 'predispatch.py'
+BOARD = ROOT / 'scripts' / 'board.py'
 BOARD_HEADER = ('| WP | Status | Wave | Depends on | Conflicts with | Owner |'
                 ' Attempt | Updated | Note | Ticket |')
+INTENT_SECTIONS = ('Owner words', 'Goal', 'Bar', 'Must not change', 'Speed and cost',
+                   'Proof of done', 'Gates')
 
 
 def _ticket(job, wp, paid='no', approval='not-required', model=None, effort='max',
-            rules=None, harness='opencode', lane='builder', skills=None):
+            rules=None, harness='opencode', lane='builder', skills=None, difficulty=None):
     tdir = job / 'tickets'
     tdir.mkdir(parents=True, exist_ok=True)
     block = canonical_rules() if rules is None else rules
@@ -22,7 +26,7 @@ def _ticket(job, wp, paid='no', approval='not-required', model=None, effort='max
     if model is None:
         model = 'gpt-6.2-sol' if paid == 'yes' else 'opencode/muse-ember-1.1-free'
     fields = {'Harness': harness, 'Lane': lane, 'Model': model, 'Effort': effort,
-              'Paid': paid, 'Approval': approval, 'Skills': skills}
+              'Paid': paid, 'Approval': approval, 'Skills': skills, 'Difficulty': difficulty}
     header = ''.join(f'{key}: {value}\n' for key, value in fields.items() if value is not None)
     path = tdir / f'{wp}.md'
     path.write_text(f'# {wp}\nMilestone: M1\n{header}{suffix}', encoding='utf-8')
@@ -51,6 +55,61 @@ def test_free_allow_without_usage_call(tmp_path):
     decision, reasons, _f = predispatch.check(job, 'WP-001', guard_fn=_guard(3, calls))
     assert decision == 'ALLOW' and reasons == []
     assert calls == []
+
+
+def _intent(job, missing=None):
+    text = '# Intent\n\n' + '\n'.join(f'## {section}\n\nAgreed details.\n'
+                                    for section in INTENT_SECTIONS if section != missing)
+    (job / 'INTENT.md').write_text(text, encoding='utf-8')
+
+
+@pytest.mark.parametrize('difficulty', ['M', 'L'])
+def test_missing_intent_blocks(tmp_path, difficulty):
+    _ticket(tmp_path, 'WP-001', difficulty=difficulty)
+    assert predispatch.check(tmp_path, 'WP-001')[:2] == ('BLOCK', ['missing INTENT.md'])
+
+
+@pytest.mark.parametrize('difficulty', ['M', 'L'])
+@pytest.mark.parametrize('section', INTENT_SECTIONS)
+def test_incomplete_intent_blocks(tmp_path, difficulty, section):
+    _ticket(tmp_path, 'WP-001', difficulty=difficulty)
+    _intent(tmp_path, missing=section)
+    assert predispatch.check(tmp_path, 'WP-001')[:2] == (
+        'BLOCK', [f'INTENT.md missing section: {section}'])
+
+
+@pytest.mark.parametrize('difficulty', ['M', 'L'])
+def test_complete_intent_allows(tmp_path, difficulty):
+    _ticket(tmp_path, 'WP-001', difficulty=difficulty)
+    _intent(tmp_path)
+    assert predispatch.check(tmp_path, 'WP-001')[:2] == ('ALLOW', [])
+
+
+def test_small_without_intent_allows(tmp_path):
+    _ticket(tmp_path, 'WP-001', difficulty='S')
+    assert predispatch.check(tmp_path, 'WP-001')[:2] == ('ALLOW', [])
+
+
+def test_board_transition_requires_intent(tmp_path):
+    _ticket(tmp_path, 'WP-001', difficulty='M')
+    _board(tmp_path, [('WP-001', 'TODO', 0)])
+    (tmp_path / 'GOAL-REQUEST.md').write_text('Ship the feature.\n', encoding='utf-8')
+    (tmp_path / 'PLAN.md').write_text(
+        'Goal: ship the feature\nDone means: tests pass\nNot-count example: draft only\n',
+        encoding='utf-8')
+    (tmp_path / 'STATE.md').write_text(
+        f'Goal confirmed hash: {compute_goal_hash(tmp_path)}\n'
+        'Goal confirmed at: 2026-01-01T00:00:00Z\n', encoding='utf-8')
+    command = [sys.executable, str(BOARD), 'transition', str(tmp_path), 'WP-001', 'RUNNING']
+    proc = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
+    assert proc.returncode == 3 and 'PREDISPATCH BLOCK: missing INTENT.md' in proc.stderr
+    assert '| WP-001 | TODO |' in (tmp_path / 'BOARD.md').read_text(encoding='utf-8')
+
+    template = (ROOT / 'templates' / 'intent.md').read_text(encoding='utf-8')
+    (tmp_path / 'INTENT.md').write_text(template, encoding='utf-8')
+    proc = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert '| WP-001 | RUNNING |' in (tmp_path / 'BOARD.md').read_text(encoding='utf-8')
 
 
 def test_paid_without_approval_block(tmp_path):

@@ -3,7 +3,7 @@
 Dispatch fields: every ticket declares Harness, Lane, Model, Effort,
 Paid (yes/no) and Approval; Paid=yes requires a real Approval value
 (empty, '-', 'none' and 'n/a' never count). Every ticket must also carry
-a Rules block with content.
+a Rules block with content. When supplied, Difficulty must be S, M or L.
 """
 import argparse, re, sys
 from pathlib import Path
@@ -15,7 +15,7 @@ NO_APPROVAL = {'', '-', 'none', 'no', 'not-required', 'n/a', 'na',
 
 def ticket_fields(text):
     fields = {}
-    for key in ('Harness', 'Lane', 'Model', 'Effort', 'Paid', 'Approval'):
+    for key in ('Harness', 'Lane', 'Model', 'Effort', 'Paid', 'Approval', 'Difficulty'):
         m = re.search(rf'^{key}:[ \t]*(.+?)[ \t]*$', text, re.M)
         fields[key] = m.group(1).strip() if m else None
     return fields
@@ -74,6 +74,10 @@ def dispatch_field_errors(text, require_approval=True, allow_waiver=True):
     for key in f:
         if len(re.findall(rf'^{key}:', text, re.M)) > 1:
             errors.append(f'duplicate {key}')
+    if re.search(r'^Difficulty:', text, re.M):
+        difficulty = f['Difficulty'] or ''
+        if difficulty.upper() not in ('S', 'M', 'L'):
+            errors.append(f"invalid Difficulty: {difficulty or '(empty)'}")
     if not f['Effort']:
         errors.append('missing Effort')
     elif f['Effort'].lower() not in EFFORTS:

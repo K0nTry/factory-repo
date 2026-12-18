@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Predispatch gate: no dispatch without ticket fields, policy, paid approval.
 
-Checks the ticket's dispatch fields, harness and lane, the cost policy
-(cost_policy.yaml), concurrent paid and qwen work on BOARD.md, the attempt cap,
+Checks the ticket's dispatch fields, harness and lane, the intent card for
+medium and large work, cost_policy.yaml, concurrent paid and qwen work on
+BOARD.md, the attempt cap,
 and — for paid tickets only — `usage_picture.py --guard` (BLOCK or UNKNOWN
 stops paid dispatch). Prints ALLOW or BLOCK with reasons; exit 0 on ALLOW,
 3 on BLOCK. Every check appends one auditable line to the job's
@@ -18,6 +19,8 @@ from ticket_lint import dispatch_field_errors, rules_errors, ticket_fields
 
 DEFAULT_POLICY = Path(__file__).resolve().parent.parent / 'cost_policy.yaml'
 GUARD_SCRIPT = Path(__file__).resolve().parent / 'usage_picture.py'
+INTENT_SECTIONS = ('Owner words', 'Goal', 'Bar', 'Must not change', 'Speed and cost',
+                   'Proof of done', 'Gates')
 DEFAULTS = {
     'paid_requires_approval': True,
     'max_concurrent_paid': 1,
@@ -101,6 +104,19 @@ def _run_guard():
     return proc.returncode
 
 
+def _intent_errors(jobdir):
+    path = jobdir / 'INTENT.md'
+    try:
+        text = path.read_text(encoding='utf-8-sig')
+    except FileNotFoundError:
+        return ['missing INTENT.md']
+    except (OSError, UnicodeError):
+        return ['INTENT.md unreadable']
+    headings = set(re.findall(r'^##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$', text, re.M))
+    return [f'INTENT.md missing section: {name}' for name in INTENT_SECTIONS
+            if name not in headings]
+
+
 def check(jobdir, wp, policy=None, guard_fn=None, harness=None):
     """Return (decision, reasons, fields), checking the host's harness if supplied."""
     jobdir = Path(jobdir)
@@ -119,6 +135,8 @@ def check(jobdir, wp, policy=None, guard_fn=None, harness=None):
     else:
         fields = ticket_fields(text)
         field_errors = dispatch_field_errors(text, allow_waiver=False)
+        if (fields['Difficulty'] or '').upper() in ('M', 'L'):
+            field_errors.extend(_intent_errors(jobdir))
         declared_harness = (fields['Harness'] or '').lower()
         selected_harness = declared_harness if harness is None else harness.strip().lower()
         lane = (fields['Lane'] or '').lower()
