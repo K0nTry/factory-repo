@@ -741,6 +741,30 @@ def test_confirm_goal_happy_hash_and_drift_on_request_plan_and_intent(tmp_path):
     assert 'goal hash mismatch' in proc.stderr and 'DISPATCH' not in proc.stdout
 
 
+def test_confirm_goal_twice_single_by_line_and_drift_refused(tmp_path):
+    job = tmp_path / 'job'
+    _ticket(job, 'WP-001')
+    _init(job)
+    expected = hashlib.sha256(
+        (job / 'GOAL-REQUEST.md').read_bytes() + b'\n'
+        + '\n'.join(_GOAL_LINES).encode('utf-8') + b'\n'
+        + (job / 'INTENT.md').read_bytes()).hexdigest()
+    for _ in range(2):
+        proc = _run('confirm-goal', job)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+    state = (job / 'STATE.md').read_text(encoding='utf-8')
+    by_lines = [l for l in state.splitlines()
+                if l.strip().startswith('Goal confirmed by:')]
+    assert by_lines == ['Goal confirmed by: muse']
+    assert f'Goal confirmed hash: {expected}' in state
+    assert 'Goal confirmed at: ' in state
+    req = job / 'GOAL-REQUEST.md'
+    req.write_text(req.read_text(encoding='utf-8') + 'drift\n', encoding='utf-8')
+    proc = _run('plan', job, '--slots', '1')
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert 'GOAL GATE:' in proc.stderr and 'DISPATCH' not in proc.stdout
+
+
 def test_plan_refuses_missing_request_unconfirmed_and_drifted(tmp_path):
     for name in ('missing-request', 'unconfirmed', 'drifted'):
         job = tmp_path / name / 'job'
