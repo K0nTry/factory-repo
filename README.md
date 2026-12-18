@@ -13,7 +13,7 @@ Factory does not pick your AI models. Each step is a station, and you decide whi
 > **Στα ελληνικά, με λίγα λόγια**
 >
 > - **Τι κάνει:** λες τι θέλεις να φτιαχτεί. Βοηθοί AI το φτιάχνουν και έλεγχοι δείχνουν αν δουλεύει.
-> - **Εσύ:** δίνεις τον στόχο, τον επιβεβαιώνεις και αποφασίζεις όταν σε ρωτούν. Δεν διαβάζεις κώδικα.
+> - **Εσύ:** δίνεις τον στόχο με τα λόγια σου· η Muse τον επιβεβαιώνει και αποφασίζεις όταν σε ρωτούν. Δεν διαβάζεις κώδικα.
 > - **Η Muse:** είναι η δική σου βοηθός AI που μιλά μαζί σου. Δίνει εντολές στους άλλους σταθμούς και σου λέει απλά τι έγινε.
 > - **Μοντέλα:** εσύ διαλέγεις ποιο μοντέλο AI δουλεύει σε κάθε σταθμό, από τους δικούς σου λογαριασμούς. Το Factory ελέγχει τη δουλειά, δεν διαλέγει μοντέλα.
 > - **Κόστος:** κάθε βήμα που κοστίζει χρήματα θέλει πρώτα την έγκρισή σου.
@@ -21,7 +21,7 @@ Factory does not pick your AI models. Each step is a station, and you decide whi
 
 ## What happens
 
-1. **You give a goal.** Say in plain words what you want. Building starts only after you confirm the goal yourself.
+1. **You give a goal.** Say in plain words what you want. Building starts only after Muse confirms the goal from your own words.
 2. **The supervisor takes charge.** The supervisor is your own AI front end (Muse) and the one you talk to. It writes down what you want, sets limits, tells you the expected cost and directs the other stations.
 3. **The planner writes the plan.** If this step costs money, it runs only after you approve it.
 4. **The builders build.** The plan is cut into small tasks, one per builder.
@@ -39,12 +39,12 @@ In every size, the same rule holds: a task is done only when its checks pass.
 
 ## What you do
 
-- **You do:** give the goal, confirm it, choose the model for each station, approve or refuse steps that cost money, and answer when the supervisor needs a decision.
+- **You do:** give the goal in your own words and let Muse confirm it, choose the model for each station, approve or refuse steps that cost money, and answer when the supervisor needs a decision.
 - **You do not:** read code or carry messages between agents.
 
 ## What helps you stay in control
 
-- **Goal card:** before a medium or large job starts, your words, the goal, what must not change, the cost limit and what counts as proof are written on one card. If the card changes after you confirmed the goal, work stops until you confirm again.
+- **Goal card:** before a medium or large job starts, your words, the goal, what must not change, the cost limit and what counts as proof are written on one card. If the card changes after Muse confirmed the goal from your words, work stops until Muse confirms again.
 - **Check before sending work:** before any task goes to a builder, a check says ALLOW or BLOCK. It blocks a task with missing rules, an unclear approval, a setup your policy forbids, too many costly jobs at once, or no tries left.
 - **Check after sending work:** Factory compares the model, app and effort level actually running with what the task asked for. A difference is reported.
 - **Watcher:** reports when an agent is waiting for an answer, has finished, has failed, has hit a usage limit or is stuck.
@@ -54,20 +54,20 @@ In every size, the same rule holds: a task is done only when its checks pass.
 
 ## Has it been tested?
 
-- **Automatic tests:** all 341 passed in a full local check on Windows on 2026-12-18. Python is the language the checks are written in.
+- **Automatic tests:** all 389 passed in a full local check on Windows on 2026-12-18. Python is the language the checks are written in.
 - **A real job:** Factory built a small habit-tracker demo for its owner. All 7 of the demo's tests passed.
 - **Not proven yet:** that it works on another person's computer.
 
 ## Start here
 
-You need a Windows computer, Git and Python (two free tools), T3 Code (the app where the agents work), and at least one AI agent app with your own account. Factory does not include any AI, and your accounts may have their own costs.
+You need a Windows computer, Git and Python, T3 Code (the app where the agents work), and at least one AI agent app with your own account. Factory does not include any AI, and your accounts may have their own costs.
 
 1. Read [TRUST.md](TRUST.md). It explains what Factory reads, what it writes and what it never does.
 2. Send this message to your AI agent:
 
    > Install Factory from https://github.com/K0nTry/factory-repo. Follow docs/install.md step by step. After each step, tell me in plain words what happened.
 
-3. Tell the supervisor your goal. Confirm it yourself when asked. An agent must never confirm it for you.
+3. Tell the supervisor your goal in your own words. Muse confirms it from those words; no other agent confirms it for you.
 
 Prefer to do it yourself? Use the [install guide in Greek](docs/install.md) or the [Quick start](#quick-start) below.
 
@@ -83,19 +83,19 @@ Everything below is for people who want the exact rules. AI agents should go to 
 
 ## How it works
 
-Factory runs no AI models itself and does not choose them. Your own agent apps do the work, on the models you assign to each station, and Factory's scripts check what they hand back. What exists: roles, tickets, Gates, Returns, Failure Cards, intent cards, and proof checks (predispatch, return, scope, red-green, full-suite and wiring checks), plus a plugin manifest (`factory.plugin.json`) listing the entrypoints a host may call — see [docs/plugin-contract.md](docs/plugin-contract.md). Job files stay local under `runs/<job>/` and never enter the target project's history. Builders never push, merge, rebase, reset, or touch the default branch. Goal confirmation is owner-run only: an unconfirmed or changed goal blocks dispatch.
+Factory runs no AI models itself and does not choose them. Your own agent apps do the work, on the models you assign to each station, and Factory's scripts check what they hand back. What exists: roles, tickets, Gates, Returns, Failure Cards, intent cards, and proof checks (predispatch, return, scope, red-green, full-suite and wiring checks), plus a plugin manifest (`factory.plugin.json`) listing the entrypoints a host may call — see [docs/plugin-contract.md](docs/plugin-contract.md). Job files stay local under `runs/<job>/` and never enter the target project's history. Builders never push, merge, rebase, reset, or touch the default branch. Muse confirms the goal from the owner's own words; no other agent confirms it. An unconfirmed or changed goal blocks dispatch.
 
 You bring a goal and a project folder. The supervisor is your front end: it commands the stations and reports in plain words, while the agents work in T3 Code.
 
 ```text
-goal + project folder → supervisor → intent card + owner goal confirmation → planner (owner approval if it costs money) → ticket splitter → predispatch ALLOW/BLOCK → builders → lane readback + watcher → red-green check → verified result
+goal + project folder → supervisor → intent card + Muse goal confirmation from the owner's words → planner (owner approval if it costs money) → ticket splitter → predispatch ALLOW/BLOCK → builders → lane readback + watcher → red-green check → verified result
 ```
 
 **T3 Code** is the workspace where the orchestrator and builders run. You create one T3 Code project on the Factory folder.
 
 | Station | What it does | What it leaves to others |
 |---|---|---|
-| **Owner** (you) | Gives and confirms the goal; assigns a model to each station; decides approvals and exceptions | Reading diffs and code |
+| **Owner** (you) | Gives the goal in your own words (Muse confirms it); assigns a model to each station; decides approvals and exceptions | Reading diffs and code |
 | **Supervisor** (your front end, e.g. Muse) | Turns the goal into scope, limits and cost; commands the stations; reports in plain words | Passing messages between orchestrator and builders |
 | **Architect / planner** | One plan call, after owner approval when it costs money, that locks the plan | Building and verifying |
 | **Ticket splitter** | Splits the locked plan into tickets that must pass ticket lint | Planning and dispatching |
@@ -162,7 +162,7 @@ The intent card is required before dispatch; the speed and cost limits are writt
 
 | What was tested | Result |
 |---|---|
-| Local full check, 2026-12-18 | 341 tests passing on Windows, on `main` |
+| Local full check, 2026-12-18 | 389 tests passing on Windows, on `main` |
 | CI on Windows, macOS and Ubuntu, Python 3.9 and 3.12.10 | 6/6 green on the final CI commit recorded in the evidence (204 tests then; secret scan clean) |
 | Honest success | Small sample: Gate red (exit 1) before the work, green (exit 0) after |
 | Honest failure | Impossible Gate: maximum 2 attempts, then STOP; main branch unchanged |
@@ -171,7 +171,7 @@ The intent card is required before dispatch; the speed and cost limits are writt
 | Install guide | Fresh copy: setup PASS. A second clean run, with a simulated owner, found 3 problems; all fixed in PR #4 |
 | Goal confirmation | Unconfirmed or changed goal: dispatch refused |
 | Heartbeat | Running work with a heartbeat older than 30 minutes: SUPERVISION LOST |
-| Real job for the real owner, 2026-12-14 | Habit-tracker demo. Three planned packages accepted with red-green proof, two of them built in parallel. The integration check caught test pollution, and a corrective package fixed it. Final: 7/7 tests, command-line smoke test exit 0, board DONE, close check OK. The owner personally confirmed the exact goal; an agent executed the confirm command in the supervised run |
+| Real job for the real owner, 2026-12-14 | Habit-tracker demo. Three planned packages accepted with red-green proof, two of them built in parallel. The integration check caught test pollution, and a corrective package fixed it. Final: 7/7 tests, command-line smoke test exit 0, board DONE, close check OK. The goal was confirmed from the owner's own words; an agent executed the confirm command in the supervised run |
 
 **Limits:** prototype for supervised local use; Windows-first; not for clients, money or personal data; no licence granted yet; not yet proven on another person's computer.
 
@@ -204,7 +204,7 @@ The intent card is required before dispatch; the speed and cost limits are writt
    python scripts/init_project.py check-project <target>
    ```
 
-5. The owner confirms the goal with `confirm-goal`. Only the owner runs this, never an agent.
+5. Muse confirms the goal from your words. After recording your words verbatim, Muse runs `python scripts/board.py confirm-goal runs/<job>`; no other agent confirms it.
 
    ```text
    python scripts/board.py confirm-goal <target>/runs/<job>
@@ -227,7 +227,7 @@ Full guide: [docs/install.md](docs/install.md).
 **Start at [AGENTS.md](AGENTS.md).** It is the source of truth for every rule and wins wherever this README differs. It routes you by role: read [core/roles.md](core/roles.md), then only your section of [core/flow.md](core/flow.md), and act from that section. You are ready when you can name your role and the one section you act from.
 
 - **Installing for an owner:** follow [docs/install.md](docs/install.md) in order. After each command, report its real result to the owner in plain words.
-- **Goal confirmation:** belongs to the owner, who runs `python scripts/board.py confirm-goal <target>/runs/<job>` personally. An unconfirmed or changed goal blocks dispatch; tell the owner in plain words and wait.
+- **Goal confirmation:** Muse confirms the goal from the owner's own words and runs `python scripts/board.py confirm-goal <target>/runs/<job>` after recording them verbatim; no other agent confirms it. An unconfirmed or changed goal blocks dispatch; tell the owner in plain words and wait.
 - **Before dispatch:** `scripts/predispatch.py` must print ALLOW. After launch, verify the real lane with `scripts/supervision_watch.py` with `--readback`.
 - **Done:** a package closes on evidence only: a Gate red on the base and green on the head, real command output, and a Return that `scripts/return_check.py` accepts. A report is a claim.
 - **Talking to the owner:** plain words, outcomes and decisions. The owner does not read diffs. Who reads which file: [docs/reading-map.md](docs/reading-map.md).
