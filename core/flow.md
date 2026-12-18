@@ -68,6 +68,7 @@ never fixes code.
    STATE. Order: reconcile -> plan -> transition to RUNNING before dispatch -> verify transitions (accept VERIFY->DONE, reject VERIFY->TODO/BLOCKED with Attempt+1 releasing locks). Do not poll; act on the completion notification.
 5. Verify each Return as its own stage (see Verify); accept, reject, or stop.
 6. Goal gate: `board.py init --plan`, `board.py plan` and transition to RUNNING refuse unconfirmed or drifted (hash mismatch) goals — agents must not self-confirm. Supervision: `board.py reconcile` and `board.py status` print `SUPERVISION LOST` and exit nonzero when RUNNING rows exist and the STATE heartbeat is older than 30 minutes; `reconcile` also frees those rows (no Return) back to TODO with Attempt+1.
+- Recovery and gates: on usage or provider failure, swap the model in the same thread; qwen never stays in a long loaded thread — use a fresh short handoff or another model; a usage hit notifies the owner immediately as a notification, not a gate. After an interruption or T3 restart, resume from STATE's Next. The supervisor (Muse) decides ordinary and hard gates with evidence; Ember never opens approval-required lanes in unsupervised runs. Confirm-goal boundary: confirm-goal stays owner-run (board.py, owner action) and agents never self-confirm; the supervisor records the confirmation only from the intent card, and the owner is asked only for goal ambiguity or a very hard gate.
 Done when every package in the plan is accepted or stopped with a reason.
 
 ## Ticket split
