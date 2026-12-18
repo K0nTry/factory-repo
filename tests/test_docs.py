@@ -243,3 +243,12 @@ def test_rulebook_goal_and_gsd():
     roles = (ROOT / 'core' / 'roles.md').read_text(encoding='utf-8')
     assert 'never GSD-lite' in flow
     assert 'never GSD-lite' in roles
+
+
+def test_every_job_stations_fenced_in_muse_and_flow():
+    phrases = ('confirm-goal', 'predispatch', 'never builds itself',
+               'close-check')
+    for name in ('docs/muse.md', 'core/flow.md'):
+        text = (ROOT / name).read_text(encoding='utf-8')
+        for phrase in phrases:
+            assert phrase in text, f'{name}: {phrase}'
