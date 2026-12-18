@@ -252,3 +252,15 @@ def test_every_job_stations_fenced_in_muse_and_flow():
         text = (ROOT / name).read_text(encoding='utf-8')
         for phrase in phrases:
             assert phrase in text, f'{name}: {phrase}'
+
+
+def test_role_identity_fence_in_first_nonempty_lines():
+    phrases = ('You are Muse, the supervisor',
+               'You are not the builder and not the orchestrator')
+    for name in ('docs/muse.md', 'AGENTS.md'):
+        lines = [line for line in
+                 (ROOT / name).read_text(encoding='utf-8').splitlines()
+                 if line.strip()]
+        head = '\n'.join(lines[:6])
+        for phrase in phrases:
+            assert phrase in head, f'{name}: {phrase}'
