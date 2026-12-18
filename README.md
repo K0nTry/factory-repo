@@ -54,7 +54,7 @@ In every size, the same rule holds: a task is done only when its checks pass.
 
 ## Has it been tested?
 
-- **Automatic tests:** all 390 passed in a full local check on Windows on 2026-12-18. Python is the language the checks are written in.
+- **Automatic tests:** all 391 passed in a full local check on Windows on 2026-12-18. Python is the language the checks are written in.
 - **A real job:** Factory built a small habit-tracker demo for its owner. All 7 of the demo's tests passed.
 - **Not proven yet:** that it works on another person's computer.
 
@@ -162,7 +162,7 @@ The intent card is required before dispatch; the speed and cost limits are writt
 
 | What was tested | Result |
 |---|---|
-| Local full check, 2026-12-18 | 390 tests passing on Windows, on `main` |
+| Local full check, 2026-12-18 | 391 tests passing on Windows, on `main` |
 | CI on Windows, macOS and Ubuntu, Python 3.9 and 3.12.10 | 6/6 green on the final CI commit recorded in the evidence (204 tests then; secret scan clean) |
 | Honest success | Small sample: Gate red (exit 1) before the work, green (exit 0) after |
 | Honest failure | Impossible Gate: maximum 2 attempts, then STOP; main branch unchanged |
