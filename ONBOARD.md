@@ -31,18 +31,18 @@ It is Windows-first. You need Windows, Git, Python, T3 Code, and an agent app.
    ```
 
    `check-project` lists placeholders until you fill them and prints `OK` when
-   clean. The owner — never an agent — writes `GOAL-REQUEST.md` in
-   `<target>/runs/<job>/`, fills `Goal:`, `Done means:` and `Not-count example:`
-   in its `PLAN.md`, then runs:
+   clean. You write `GOAL-REQUEST.md` in `<target>/runs/<job>/` and fill
+   `Goal:`, `Done means:` and `Not-count example:` in its `PLAN.md` in your own
+   words. Muse confirms the goal from those words and runs:
 
    ```text
    python scripts/board.py confirm-goal <target>/runs/<job>
    ```
 
-   Until you do, Factory refuses to start work.
+   Until Muse confirms it, Factory refuses to start work.
 5. **First ticket.** Work starts from a ticket. The ticket is the truth: touch
    only its may-touch files, prove the Gate red then green, and hand back a
    Return with the real output. No proof, not done.
 
-Agents: start at `AGENTS.md` if your role is unclear.
+Agents: read `docs/access.md` first, then start at `AGENTS.md` if your role is unclear.
 Human detail: `README.md` (Quick start) and `docs/reading-map.md`.
