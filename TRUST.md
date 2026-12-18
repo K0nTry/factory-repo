@@ -52,8 +52,8 @@ the work, and the scripts check what they hand back (`README.md`).
   existing file (`scripts/init_project.py`).
 - `scripts/board.py` writes `BOARD.md` in the job folder for its
   board commands (`scripts/board.py`), and `confirm-goal` writes the
-  goal-confirmed hash and time lines into `STATE.md`
-  (`scripts/board.py`).
+  goal-confirmed hash, time and `Goal confirmed by: muse` lines into
+  `STATE.md` (`scripts/board.py`).
 - `scripts/gate.py` `--red-green` creates detached temporary git
   worktrees (base and head), copies the changed test files from head
   into the base worktree, runs your Gate command in each, then removes
@@ -77,8 +77,9 @@ the work, and the scripts check what they hand back (`README.md`).
 - Job records stay local: each job writes under `runs/<job>/`, those
   files never enter the target project's history (`AGENTS.md`), and
   `runs/` is git-ignored (`.gitignore`).
-- Goal confirmation is owner-run only; agents never self-confirm, and
-  unconfirmed or drifted goals refuse dispatch (`AGENTS.md`).
+- Muse confirms the goal from the owner's own words; no other agent
+  self-confirms, and unconfirmed or drifted goals refuse dispatch
+  (`AGENTS.md`).
 - No script in `scripts/` imports a networking library or opens a
   network connection itself (`scripts/gate.py`,
   `scripts/secret_scan.py`, `scripts/setup.py`): the local `git` and

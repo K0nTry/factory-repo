@@ -23,7 +23,7 @@ local preview waits on the owner licence decision.
 - [x] `SUPPORT.md` final v1 wording (no `DRAFT` marker): GitHub Issues only,
   best-effort, latest version only, no response time promised.
 - [x] `ONBOARD.md` current: 5 steps, Windows-first, goal confirmation is
-  owner-run only.
+  done by Muse from the owner's own words.
 - [ ] Confirm all five documents again on the exact release commit.
 
 ## Sharing
