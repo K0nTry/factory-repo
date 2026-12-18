@@ -8,21 +8,27 @@ Loop mode (default): poll, print only per-session state transitions.
 --state-file PATH: persist {session_id: last_reported_state} as JSON so
 dedup survives restarts; corrupt/unreadable file warns and starts empty.
 --readback EXPECTED_JSON: compare lane evidence once and report field names.
+--classify EVENT_JSON: classify one thread event without echoing its contents.
 """
 import argparse
+import errno
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
+import tempfile
 import time
 from collections.abc import Mapping
-from contextlib import closing
+from contextlib import ExitStack, closing
 from pathlib import Path
 
 DEFAULT_DB = Path.home() / ".local" / "share" / "opencode" / "opencode.db"
 SESSION_COLS = ("id", "title", "time_created", "time_updated", "time_idle", "idle_outcome")
 _OUTCOMES = {"failed": "FAILED", "succeeded": "FINISH", "interrupted": "INTERRUPTED"}
 _PART_LIMIT = 20
+_READ_FAILURE_LIMIT = 3
 _T3_FIELDS = {
     "provider": "providerInstanceId", "model": "model", "harness": "driverKind",
     "effort": "reasoningEffort", "permission": "runtimeMode", "paid_free": "paid_free",
@@ -117,6 +123,69 @@ def _readback_object(path, label):
     if not isinstance(value, dict):
         raise ValueError(f"{label} must be a JSON object")
     return value
+
+
+def _classify_thread_event(path):
+    try:
+        event = json.load(sys.stdin) if path == "-" else _readback_object(path, "thread event")
+        if not isinstance(event, dict):
+            raise ValueError
+        status = event.get("status", "")
+        pending_count = event.get("pending_count", 0)
+        text = event.get("text", "")
+        if not isinstance(status, str) or not isinstance(text, str):
+            raise ValueError
+        if type(pending_count) is not int or pending_count < 0:
+            raise ValueError
+    except (OSError, ValueError):
+        print("ERROR cannot read thread event JSON", file=sys.stderr)
+        return 2
+
+    status = status.strip().lower()
+    markers = re.sub(r"[-_\s]+", " ", text.lower()).strip()
+    if pending_count or status in ("question", "pending-question"):
+        classification = "QUESTION"
+    elif status == "usage_hit" or re.search(
+        r"\b(?:usage (?:limit|hit)|rate limit|quota (?:exceeded|exhausted)|too many requests)\b",
+        markers,
+    ):
+        classification = "USAGE_HIT"
+    elif status == "blocked" or re.search(r"\bblocked\b", markers):
+        classification = "BLOCKED"
+    elif status in ("error", "failed") or re.match(r"(?:error|failed)\b", markers):
+        classification = "ERROR"
+    elif status in ("done", "completed", "succeeded"):
+        classification = "DONE"
+    else:
+        classification = "NONE"
+    print(classification)
+    return 0
+
+
+def _lock_thread(stack, thread):
+    digest = hashlib.sha256(thread.encode("utf-8")).hexdigest()
+    path = Path(tempfile.gettempdir()) / f"factory-supervision-{digest}.lock"
+    try:
+        lock = stack.enter_context(path.open("a+b"))
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            print("ERROR WATCH_DUPLICATE", file=sys.stderr)
+            return False
+    except OSError:
+        print("ERROR WATCH_LOCK_FAILED", file=sys.stderr)
+        return False
+    # Keep the file in place so competing processes always lock the same file.
+    return True
 
 
 def _observed(value):
@@ -274,8 +343,10 @@ def main(argv=None):
                     dest="stall_after_sec", help="idle-outcome-None age over which a session is STALL (default 300)")
     ap.add_argument("--state-file", default=None, metavar="PATH",
                     help="persist last reported state per session to PATH (JSON); emit only on change vs persisted state")
-    ap.add_argument("--readback", metavar="EXPECTED_JSON", help="compare lane evidence once")
-    ap.add_argument("--thread", metavar="ID", help="T3 thread to verify during lane readback")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--readback", metavar="EXPECTED_JSON", help="compare lane evidence once")
+    mode.add_argument("--classify", metavar="EVENT_JSON", help="classify one thread event; use - for stdin")
+    ap.add_argument("--thread", metavar="ID", help="T3 thread for lane readback or exclusive polling")
     ap.add_argument("--t3-evidence", metavar="JSON", help="observer-supplied T3 lane evidence")
     ap.add_argument("--enforce", action="store_true", help="fail lane readback on observed mismatches")
     args = ap.parse_args(argv)
@@ -288,13 +359,26 @@ def main(argv=None):
         elif len(args.sessions) != 1 or not args.db:
             ap.error("OpenCode readback requires one --session and an explicit --db")
         return _lane_readback(args)
-    if args.thread or args.t3_evidence or args.enforce:
+    if args.t3_evidence or args.enforce:
         ap.error("lane evidence options require --readback")
+    if args.classify is not None:
+        if args.thread is not None:
+            ap.error("--classify does not use --thread")
+        return _classify_thread_event(args.classify)
+    if args.thread is not None and (not args.thread.strip() or args.once or len(args.sessions) != 1):
+        ap.error("polling a --thread requires a thread ID and one --session")
     if args.limit < 1:
         ap.error("--limit must be >= 1")
     if args.interval < 0:
         ap.error("--interval must be >= 0")
 
+    with ExitStack() as stack:
+        if args.thread is not None and not _lock_thread(stack, args.thread):
+            return 2
+        return _watch_db(args)
+
+
+def _watch_db(args):
     state_path = Path(args.state_file).expanduser() if args.state_file else None
     if state_path is not None:
         if not state_path.parent.is_dir():
@@ -315,33 +399,37 @@ def main(argv=None):
         print(f"error: cannot open database {db}: {e}", file=sys.stderr)
         return 2
     try:
-        if args.once:
-            for state, sid, title in snapshot(conn, args.limit, args.sessions or None, args.stall_after_sec):
-                if state_path is not None and last.get(sid) == state:
-                    continue
-                print(f"EVENT {state} {sid} {sanitize_title(title)}", flush=True)
-                if state_path is not None:
-                    last[sid] = state
-            if state_path is not None:
-                _save_state(state_path, last)
-            return 0
+        failures = 0
         while True:
+            try:
+                events = snapshot(conn, args.limit, args.sessions or None, args.stall_after_sec)
+            except sqlite3.Error:
+                failures += 1
+                if args.once or failures == _READ_FAILURE_LIMIT:
+                    detail = "" if args.once else f" after {failures} consecutive attempts"
+                    print(f"ERROR WATCH_READ_FAILED{detail}", file=sys.stderr)
+                    return 2
+                time.sleep(args.interval)
+                continue
+            failures = 0
             changed = False
-            for state, sid, title in snapshot(conn, args.limit, args.sessions or None, args.stall_after_sec):
+            for state, sid, title in events:
                 if last.get(sid) != state:
-                    print(f"EVENT {state} {sid} {sanitize_title(title)}", flush=True)
+                    line = f"EVENT {state}"
+                    if args.thread is None:
+                        line += f" {sid} {sanitize_title(title)}"
+                    print(line, flush=True)
                     last[sid] = state
                     changed = True
-            if state_path is not None and changed:
+            if state_path is not None and (changed or args.once):
                 _save_state(state_path, last)
+            if args.once:
+                return 0
             time.sleep(args.interval)
     except KeyboardInterrupt:
         if state_path is not None:
             _save_state(state_path, last)
         return 0
-    except sqlite3.Error as e:
-        print(f"error: database query failed: {e}", file=sys.stderr)
-        return 2
     finally:
         conn.close()
 

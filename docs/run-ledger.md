@@ -71,6 +71,35 @@ The seven WP-01 classes above have no fence yet: they stay
 
 ## Report
 
+### Thread events
+
+Pass one JSON object with `python scripts/supervision_watch.py --classify event.json`
+or use `--classify -` to read it from stdin. The optional fields are `status`
+(string), `pending_count` (nonnegative integer), and `text` (string). Use the
+latest event text. Classification exits 0 and prints one marker, in this order
+of precedence.
+
+- `QUESTION` for a positive pending count or a `question` or `pending-question` status.
+- `USAGE_HIT` for a `usage_hit` status or text such as `usage limit`,
+  `rate_limit_exceeded`, `quota exhausted`, or `too many requests`.
+- `BLOCKED` for a blocked status or a `blocked` text marker.
+- `ERROR` for an error or failed status, or text beginning with `error` or `failed`.
+- `DONE` for a done, completed, or succeeded status.
+- `NONE` when no action marker matches.
+
+Malformed input exits 2 with a fixed error on stderr. The command keeps event
+text and input paths out of its output.
+
+For ongoing OpenCode polling of a mapped thread, run
+`python scripts/supervision_watch.py --thread <thread-id> --session <session-id>`
+with `--db <path>` if needed. Supply the same thread ID to every watcher for
+that thread. A local process lock held for the polling run refuses a duplicate
+with `ERROR WATCH_DUPLICATE` on stderr and exit 2. The OS releases the lock
+when the process exits. Thread polling emits the existing OpenCode state markers
+without session IDs or titles. After three consecutive failed snapshot reads, the
+poller prints `ERROR WATCH_READ_FAILED after 3 consecutive attempts` on stderr
+and exits 2. A successful read restarts the failure count.
+
 ### Lane readback
 
 Run `python scripts/supervision_watch.py --readback expected.json --thread <thread-id> --t3-evidence observer.json`.

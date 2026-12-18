@@ -3,7 +3,9 @@ from contextlib import closing
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -220,6 +222,99 @@ def test_state_file_loop_dedupes_across_restarts(tmp_path, capsys, monkeypatch):
     assert json.loads(state.read_text(encoding='utf-8')) == _EXPECTED
     assert main(argv) == 0
     assert capsys.readouterr().out == ''
+
+
+@pytest.mark.parametrize(('event', 'expected'), [
+    ({'pending_count': 1, 'status': 'failed', 'text': 'RATE_LIMIT'}, 'QUESTION'),
+    ({'text': 'Provider usage limit reached'}, 'USAGE_HIT'),
+    ({'status': 'FAILED', 'text': 'rate_limit_exceeded'}, 'USAGE_HIT'),
+    ({'text': 'BLOCKED waiting for approval'}, 'BLOCKED'),
+    ({'status': 'blocked'}, 'BLOCKED'),
+    ({'status': 'completed'}, 'DONE'),
+    ({'status': 'failed'}, 'ERROR'),
+    ({'status': 'error'}, 'ERROR'),
+    ({'text': 'ERROR: provider unavailable'}, 'ERROR'),
+    ({'status': 'running', 'text': 'Unblocked and processing'}, 'NONE'),
+])
+def test_thread_classification(event, expected, tmp_path, capsys):
+    path = tmp_path / 'event.json'
+    event['text'] = event.get('text', '') + ' PRIVATE-MESSAGE-CONTENT'
+    path.write_text(json.dumps(event), encoding='utf-8')
+    assert main(['--classify', str(path)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == f'{expected}\n'
+    assert captured.err == ''
+
+
+def test_thread_classification_stdin(monkeypatch, capsys):
+    monkeypatch.setattr(sys, 'stdin', StringIO('{"status":"COMPLETED"}'))
+    assert main(['--classify', '-']) == 0
+    assert capsys.readouterr().out == 'DONE\n'
+
+
+@pytest.mark.parametrize('bad_input', ['PRIVATE-MESSAGE-CONTENT', '{"pending_count": true}'])
+def test_thread_classification_invalid_json_is_private(bad_input, tmp_path, capsys):
+    path = tmp_path / 'PRIVATE-PATH.json'
+    path.write_text(bad_input, encoding='utf-8')
+    assert main(['--classify', str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert captured.err == 'ERROR cannot read thread event JSON\n'
+
+
+def test_watch_repeated_read_failures_are_loud(tmp_path, capsys, monkeypatch):
+    db = _fixture_db(tmp_path)
+    calls = []
+
+    def broken_snapshot(*args):
+        calls.append(None)
+        if len(calls) == 2:
+            return []
+        raise sqlite3.OperationalError('PRIVATE-READ-DETAIL')
+
+    monkeypatch.setattr(supervision_watch, 'snapshot', broken_snapshot)
+    assert main(['--db', str(db), '--interval', '0']) == 2
+    assert len(calls) == 5  # the successful read resets the consecutive failure count
+    captured = capsys.readouterr()
+    assert captured.out == ''
+    assert captured.err == 'ERROR WATCH_READ_FAILED after 3 consecutive attempts\n'
+
+
+def test_watch_read_failure_exits_nonzero(tmp_path):
+    db = _fixture_db(tmp_path)
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute('ALTER TABLE session_v2 DROP COLUMN title')
+    result = subprocess.run(
+        [sys.executable, str(ROOT / 'scripts' / 'supervision_watch.py'),
+         '--db', str(db), '--interval', '0'],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ''
+    assert result.stderr == 'ERROR WATCH_READ_FAILED after 3 consecutive attempts\n'
+
+
+def test_watch_refuses_duplicate_thread_and_releases_lock(tmp_path, capsys, monkeypatch):
+    db = _fixture_db(tmp_path)
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
+    for var in ('TMPDIR', 'TEMP', 'TMP'):
+        monkeypatch.setenv(var, str(tmp_path))
+    argv = ['--db', str(db), '--thread', 'duplicate-fixture', '--session', 'ses_run']
+
+    def check_duplicate(_seconds):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / 'scripts' / 'supervision_watch.py'), *argv],
+            capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode == 2
+        assert result.stdout == ''
+        assert result.stderr == 'ERROR WATCH_DUPLICATE\n'
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(supervision_watch.time, 'sleep', check_duplicate)
+    assert main(argv) == 0
+    assert capsys.readouterr().out == 'EVENT RUNNING\n'
+    assert main(argv) == 0
 
 
 @pytest.fixture
