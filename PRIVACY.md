@@ -4,7 +4,7 @@
 
 ## Telemetry in v1: zero code
 
-Factory v1 contains no analytics, no telemetry and no phone-home code.
+Muse Factory v1 contains no analytics, no telemetry and no phone-home code.
 The scripts in `scripts/` make no network calls: they import no networking
 library (`socket`, `urllib`, `requests`, `http.client`, `httpx`, `aiohttp`,
 `ftplib`, `smtplib`), and `TRUST.md` lists what each script reads and
@@ -12,7 +12,7 @@ writes. This is checked by `tests/test_policy.py`.
 
 ## What may leave your machine
 
-Factory itself sends nothing. Data can leave your machine only through the
+Muse Factory itself sends nothing. Data can leave your machine only through the
 providers, models and harnesses you connect and run yourself. Their terms
 are not ours; what each row says was recorded in
 `runs/<job>/evidence/terms.csv` (checked 2026-12-15), with no legal
@@ -35,11 +35,11 @@ connecting a provider or model. Free models can differ from paid ones.
 ## Opt-in sharing
 
 Any sharing is done by you: you send your own evidence card to whoever you
-choose (for example a GitHub issue for support). Factory does not upload it.
+choose (for example a GitHub issue for support). Muse Factory does not upload it.
 
 ## Job files
 
 Job files under `runs/<job>/` stay local on your machine (git-ignored).
-Nothing in Factory publishes them.
+Nothing in Muse Factory publishes them.
 
 Licence: decision pending (see TRUST.md Licence section).

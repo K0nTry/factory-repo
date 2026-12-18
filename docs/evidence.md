@@ -1,6 +1,6 @@
 # Evidence
 
-Σύντομη σύνοψη των δοκιμών που οδήγησαν στις αποφάσεις του Factory.
+Σύντομη σύνοψη των δοκιμών που οδήγησαν στις αποφάσεις του Muse Factory.
 Μόνο συμπεράσματα και αριθμοί — τα πλήρη logs κρατήθηκαν στα scratch folders
 και διαγράφηκαν μετά από αυτή τη σύνοψη.
 
@@ -56,7 +56,7 @@
   φάκελο, ότι οι τιμές του config παραδείγματος είναι placeholders,
   και ότι το `mklink /J` θέλει cmd (όχι PowerShell).
 
-## Factory v1 (first real job)
+## Muse Factory v1 (first real job)
 
 | Package | Counted attempts and models |
 |---|---|

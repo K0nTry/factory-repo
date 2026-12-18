@@ -14,7 +14,7 @@ inert until a human opts in.
    `templates/PLAN.md`.
 4. Pi / Step 5 writes one ticket per package with the ticket-split template
    below, in the exact format of `templates/ticket.md`.
-   Right after writing tickets, Pi/splitter runs `python scripts/board.py init runs/<job>` — a factory core
+   Right after writing tickets, Pi/splitter runs `python scripts/board.py init runs/<job>` — a Muse Factory core
    script Pi only runs — to deterministically create `runs/<job>/BOARD.md`: init computes Wave and Conflicts
    and lints flags (cycles, missing May touch, frozen overlap, missing Gate); FLAG output goes in the split
    report, and a failed/flagged init is fixed by fixing tickets, not by hand-editing BOARD.md.
@@ -42,7 +42,7 @@ changed, and DONE is never rewritten — changes go in a new WP. Canonical:
 | File | Use |
 |---|---|
 | `optional/pi/templates/plan-mode-fable.md` | Fable-style plan-mode prompt: Muse goal -> locked PLAN. |
-| `optional/pi/templates/ticket-split-astra.md` | Astra-style ticket-split prompt: locked PLAN -> factory tickets. |
+| `optional/pi/templates/ticket-split-astra.md` | Astra-style ticket-split prompt: locked PLAN -> Muse Factory tickets. |
 
 ## Sources
 

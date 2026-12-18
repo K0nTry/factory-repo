@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Factory lifecycle: deps disclosure, install/update/rollback/uninstall.
+"""Muse Factory lifecycle: deps disclosure, install/update/rollback/uninstall.
 
 Run from anywhere:  python scripts/lifecycle.py [--root DIR] <command>
 Root defaults to the repo root (parent of scripts/). Uninstall touches
@@ -136,7 +136,7 @@ def cmd_uninstall(root, dry_run=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Factory lifecycle")
+    parser = argparse.ArgumentParser(description="Muse Factory lifecycle")
     parser.add_argument("--root", default=str(DEFAULT_ROOT), help="repo root (default: parent of scripts/)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("deps")

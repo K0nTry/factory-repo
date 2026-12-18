@@ -1,10 +1,10 @@
-# Factory v1 specs
+# Muse Factory v1 specs
 
 Definitions of done for this job. Order and dependencies are in [ROADMAP.md](ROADMAP.md); the architecture is in [DESIGN.md](DESIGN.md); the live phase is in [STATE.md](STATE.md); per-package attempts are in [TASKS.md](TASKS.md).
 
 ## Goal
 
-An owner gives the supervisor one goal plus a project folder and receives a result that an outside reviewer can judge, without the owner entering any technical gate. The factory folder supplies the roles, the flow, the mechanical checks and the evidence format that make that possible; the product is finished when the seven criteria below hold on a clean install.
+An owner gives the supervisor one goal in plain words — nothing else; Muse finds or sets up the project folder and everything else — and receives a result that an outside reviewer can judge, without the owner entering any technical gate. The Muse Factory folder supplies the roles, the flow, the mechanical checks and the evidence format that make that possible; the product is finished when the seven criteria below hold on a clean install.
 
 ## Product criteria
 
@@ -16,7 +16,7 @@ These are the criteria an external reviewer judges. Each one is PASS or FAIL wit
 | 2 | One clear place to look | A single record per job states the phase, the next action, the stop state and the owner-visible result; entry points in the folder lead to it |
 | 3 | The supervisor can act as front end and translator | A fresh session in the folder reports the supervisor role and when it speaks to the owner, from the folder alone |
 | 4 | Goal in, result out, owner never in technical gates | The flow runs from one owner goal to a result record; gate, verify, retry and delivery stay with agents |
-| 5 | Failures stop cleanly and never pass silently | A failing or partial package is rejected by a script and retried inside the attempt limit; a repeated failure stops and reports, with no false pass |
+| 5 | Failures stop cleanly and never pass silently | A failing or partial package is rejected by a script and retried inside the attempt limit; a repeated failure stops to Muse first, who fixes or re-routes it (the owner only on a very hard gate), with no false pass |
 | 6 | Cost is controlled | Builder routing prefers models shown as free; paid calls are an explicit, approved list; the record shows what was used |
 | 7 | Shareable and reviewable, with no secrets or personal data | Published files carry no home paths, names, tokens or credentials; job scratch stays out of published history; the review pack states how to check the work |
 
@@ -28,7 +28,7 @@ Completion looks like one published branch whose history is the baseline and one
 
 ## Scope
 
-Windows only, matching the current installation document. The factory folder is a git clone; setup refuses a copy that is not a clone, a path inside a sync folder, and missing prerequisite skills. Python standard library only for product code, with a development-only test runner.
+Windows only, matching the current installation document. The Muse Factory folder is a git clone; setup refuses a copy that is not a clone, a path inside a sync folder, and missing prerequisite skills. Python standard library only for product code, with a development-only test runner.
 
 ## Verification at close
 

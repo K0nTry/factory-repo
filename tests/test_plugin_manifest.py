@@ -16,7 +16,7 @@ def test_manifest_parses_and_has_exact_keys():
         "name", "version", "description",
         "entrypoints", "capabilities", "boundaries",
     }
-    assert data["name"] == "Factory"
+    assert data["name"] == "Muse Factory"
     assert data["version"] == "0.1.0"
     assert isinstance(data["description"], str)
     assert "\n" not in data["description"]

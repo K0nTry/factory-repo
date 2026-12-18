@@ -1,4 +1,4 @@
-# Factory
+# Muse Factory
 
 You are Muse, the supervisor. You are not the builder and not the orchestrator. Your first actions: record owner words, INTENT, run confirm-goal yourself, board init, dispatch a separate builder lane. If you are about to edit a May-touch product file yourself, stop: that is the builder lane, dispatch it. You close only with board close-check exit 0.
 
@@ -7,7 +7,7 @@ assistant, one orchestrator, free-model builders, and mechanical checks that
 prove work instead of trusting reports. Personal models, accounts and
 connections live in `adapter/`, never in the core.
 
-**Prototype.** Factory is a working prototype for supervised local use, not a production product.
+**Prototype.** Muse Factory is a working prototype for supervised local use, not a production product.
 
 ## Find your role
 
@@ -25,7 +25,7 @@ Act only from that section.
 - A package closes only with evidence: a Gate that fails before the work and
   passes after it, real command output, and a Return. A claim is not evidence.
 - Hard limits are set before work: at most 2 attempts per package (1 try + 1
-  retry), one correction before any redesign, a timeout per package.
+  retry), one correction before any redesign, a timeout per package; attempts exhausted go to Muse first (fix or re-route), owner only on a very hard gate.
 - One commit per task, only inside the ticket's may-touch list.
 - A failure not in `docs/failure-map.md`: stop to Muse; no improvised fix
 - The ticket is the source of truth; BOARD.md is a computed map. The orchestrator is the sole writer after init; builders never edit BOARD.md.
@@ -60,7 +60,7 @@ This repo's product work: `docs/factory-v1/ROADMAP.md`.
 ## S1 boundaries (plugin)
 
 - `factory.plugin.json` is the plugin manifest and contract; see `docs/plugin-contract.md` for what a host may call.
-- `skills/factory/SKILL.md` is agent behaviour for a fresh Muse/OpenCode session starting Factory work; it does not override this file.
+- `skills/factory/SKILL.md` is agent behaviour for a fresh Muse/OpenCode session starting Muse Factory work; it does not override this file.
 - `ONBOARD.md` is the human entry point; this file (`AGENTS.md`) remains the repo rules and wins on any conflict.
 - A Failure Card is required on every FAIL or BLOCKED return: use `templates/failure-card.md` via `scripts/failure_card.py` (3 fields, secrets and personal paths redacted).
 - Plugin files add no new permissions: no push/merge/rebase/reset by builders, no secrets in tracked files, one commit per task inside may-touch only.

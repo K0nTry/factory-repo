@@ -1,4 +1,4 @@
-# Factory v1 — run log (public draft)
+# Muse Factory v1 — run log (public draft)
 
 Logger thread draft. Kept ignored while builders run, so scoped gates see no logger changes. Times are UTC, all on 2026-12-14. Roles are named by stable public thread alias. No thread identifiers, environment IDs, local paths, provider IDs or transcripts appear here, and no full Returns are reproduced. No self-grades: every grade column is transcribed from Sol.
 
@@ -91,7 +91,7 @@ Orchestration: requested 11:01:57.690, started 11:01:58.187, first queue 0.497 s
 | WP-00/a2 | unlazy whole, ponytail lite, GSD Core 1.25.0 execution-only | Ledger not executed without approval. trusted ticket commands run directly. Enforcement unverified. |
 | WP-01/a1 | unlazy whole and ponytail lite. GSD Core installed, task loop run directly | No unlazy ledger execution approval and no automatic evidence. Trusted commands were run directly. |
 | WP-01/a2 | unlazy whole and ponytai lite. GSD Core installed, direct execution-only task loop | No approval or automatic evidence for the unlazy ledger. Trusted commands were run directly. |
-| WP-02/a1 | unlazy whole and ponytai lite. GSD Core local execution-only check-commit with a project-local home | Child invoked unlazy gate-check --approve. Sol read the matching global approval metadata and found 11 records bound to this Factory ledger, written in the child session. That write was outside the package scope. No approval store mutations were made by Sol. |
+| WP-02/a1 | unlazy whole and ponytai lite. GSD Core local execution-only check-commit with a project-local home | Child invoked unlazy gate-check --approve. Sol read the matching global approval metadata and found 11 records bound to this Muse Factory ledger, written in the child session. That write was outside the package scope. No approval store mutations were made by Sol. |
 | WP-02/Hy4-quota | No skill-load report | None reported on this attempt. |
 | WP-02/a2 | Return reported unlazy whole and ponytail lite. GSD-lite reported despite local GSD Core being installed | No GSD Core usage was verified for this attempt. Isolation and no approval use were verified separately. |
 | WP-03/DeepSeek-quota | No skills claim | None reported on this attempt. |
@@ -136,7 +136,7 @@ Orchestration: requested 11:01:57.690, started 11:01:58.187, first queue 0.497 s
 | Status | Blocked |
 | Repository state | Main: one baseline commit. local work branch preserved. No remote configured |
 | Remaining product packages | Pending a supervisor decision, including V1 to V6 |
-| Supervisor decision | Disposition of the 11 Factory-bound approvals, and whether to authorize a controlled retry |
+| Supervisor decision | Disposition of the 11 Muse Factory-bound approvals, and whether to authorize a controlled retry |
 | Owner position | Stays outside technical gates |
 
 ## Post-rollback verification
@@ -148,7 +148,7 @@ Orchestration: requested 11:01:57.690, started 11:01:58.187, first queue 0.497 s
 | Repository | Main count 1. one worktree. No remote |
 | WP-02 implementation paths | The three paths show zero diff from the recorded WP-02 base |
 | Privacy grep | Tracked privacy grep found zero matching files at the STOP checkpoint |
-| Approval inventory | Read-only hash checks confirmed all 11 Factory-bound approvals were still present and unchanged after the repository rollback |
+| Approval inventory | Read-only hash checks confirmed all 11 Muse Factory-bound approvals were still present and unchanged after the repository rollback |
 | Provider runtime total | Splitter and builders combined: 1,961.752 seconds |
 | Queue total | Splitter and builders combined: 2.419 seconds |
 | Mechanical package replays | 131.235 seconds, measured outside provider runtimes |
@@ -167,7 +167,7 @@ Orchestration: requested 11:01:57.690, started 11:01:58.187, first queue 0.497 s
 | Global approval store | All 132 file fingerprints matched the pre-retry snapshot |
 | Builder result or grade | No candidate, no skill evidence, no Return |
 | Next steps | WP-03 and attempt 3 were not started. No scope breach observed on this attempt |
-| Containment configuration | Unchanged: Factory retries quarantine the 11 global approval files from use with an empty attempt-local home and approval directory inside the checkout, plus report-only unlazy inspection. the installed checker disallows execution against an approval directory inside the repo |
+| Containment configuration | Unchanged: Muse Factory retries quarantine the 11 global approval files from use with an empty attempt-local home and approval directory inside the checkout, plus report-only unlazy inspection. the installed checker disallows execution against an approval directory inside the repo |
 | Rotation authorized by Muse | Hy4's quota before implementation or a Return does not consume the controlled retry |
 | Builder for WP-02 attempt 2 | Iceman Free, in a separate thread |
 | Failure path | A scope or evidence failure returns to Muse |
@@ -241,7 +241,7 @@ Orchestration: requested 11:01:57.690, started 11:01:58.187, first queue 0.497 s
 - Checkpoint recorded at 14:21:51.558 UTC. No delegated tasks remained active and none were dispatched after the stop. WP-00 through WP-07 remain accepted.
 - V3 preparatory splitter (separate thread alias V3/split) used DeepSeek V4.1 Flash Free, max variant, for one split attempt and zero retries. Requested 14:15:07.254 UTC, started 14:15:08.579 UTC, completed 14:15:35.397 UTC. Queue 1.325 seconds, runtime 26.818 seconds. Separate build and verification durations were not measured. No skill load was reported. Behavior A for touching only the ignored sample ticket and returning a complete split handoff. Result A for splitting, with independent lint exit 0 and exact Gate and Rules matched. No correction was needed.
 - Two T3 sample-project admission requests were refused before any provider run. V3 resumes at target-local builder admission with its first attempt unused. The registered sample is clean on `work/sample-ok` at `b4f34e79cd5d82f178d93a18589496c985a66b14`, with its ticket and local GSD prepared. V4 reached diagnostic exit 3 and red-green exit 1. Zero live failure attempts and no bounded STOP were recorded. V6 has no fresh Muse response and WP-08 was never dispatched.
-- Factory paused on `work/factory-v1` at `3f96c6d5720734de133264709627ef119b5cf085` with documentation edits unstaged. Main has its one baseline commit. Await explicit resume from the owner or Muse.
+- Muse Factory paused on `work/factory-v1` at `3f96c6d5720734de133264709627ef119b5cf085` with documentation edits unstaged. Main has its one baseline commit. Await explicit resume from the owner or Muse.
 
 ## WP-08 close (2026-12-14)
 

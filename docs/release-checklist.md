@@ -32,7 +32,7 @@ local preview waits on the owner licence decision.
   sample Return (2026-12-15) — secrets and Windows user paths replaced,
   redaction footer added.
 - [ ] Read any card yourself before sharing (redaction is best-effort pattern
-  matching, not a guarantee) and share only by owner action; Factory uploads
+  matching, not a guarantee) and share only by owner action; Muse Factory uploads
   nothing.
 
 ## Licence decision — PENDING owner/Muse

@@ -1,4 +1,4 @@
-# Factory — metrics hypotheses
+# Muse Factory — metrics hypotheses
 
 Every claim below is a hypothesis to test, not a result. No
 percentage in this file is a measured fact unless its Status cell
@@ -14,5 +14,5 @@ for other machines or other owners.
 | The full test suite stays green as the rulebook grows | Suite result (pass/fail) and collected test count per run | Run the suite from the repository root and record command output | GUESS - not measured as a rate; measured locally: 204 tests collected, suite passes locally (runs/ evidence, not public proof) |
 | Stalled supervision is noticed before the owner has to ask | Minutes from last heartbeat or session state change to a supervision-lost verdict | Watcher and heartbeat records (`scripts/supervision_watch.py`, `scripts/heartbeat.py`) compared with owner-visible events | GUESS - not measured |
 | The usage guard warns before a quota block surprises the owner | Warnings issued before a blocked dispatch, and blocks avoided | Predispatch guard lines (`scripts/usage_picture.py`) logged per dispatch, compared with provider refusals | GUESS - not measured |
-| A second, unrelated machine can set Factory up from the docs alone | Setup pass/fail and problems found, per fresh environment | Clean-clone setup following `ONBOARD.md` and `docs/install.md` on a machine that is not the author's | GUESS - not measured |
+| A second, unrelated machine can set Muse Factory up from the docs alone | Setup pass/fail and problems found, per fresh environment | Clean-clone setup following `ONBOARD.md` and `docs/install.md` on a machine that is not the author's | GUESS - not measured |
 | The owner never needs to read code to run a job | Count of owner decisions that required reading a diff or a log | Job record review at close: every owner prompt classified as plain-words decision or code-reading request | GUESS - not measured |

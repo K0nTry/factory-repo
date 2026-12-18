@@ -7,10 +7,10 @@ before any dispatch. Default off: nothing in core/ or scripts/ references
 this file.
 -->
 
-# Ticket-split prompt: locked PLAN -> factory tickets
+# Ticket-split prompt: locked PLAN -> Muse Factory tickets
 
 Give this prompt to Pi / Step 5 with the locked PLAN attached. It writes one
-ticket per work package in the factory ticket format, then proves them with
+ticket per work package in the Muse Factory ticket format, then proves them with
 the orchestrator's own lint before anything is dispatched.
 
 OBJECTIVE:
@@ -20,7 +20,7 @@ difficulty, depends on, may touch, context, tasks, checks, gate, return, and
 the builder rules block word for word. Invent nothing.
 
 REPOSITORY CONTEXT:
-The target repository, its baseline commit, the locked PLAN, and the factory
+The target repository, its baseline commit, the locked PLAN, and the Muse Factory
 sources this flow already defines: `templates/PLAN.md`, `templates/ticket.md`,
 `templates/return.md`, `core/rules.md`, `core/flow.md`.
 
@@ -31,7 +31,7 @@ one ticket per package, verbatim copy. The builder rules block at the end of
 reworded, shortened, or extended.
 
 AUTHORIZED OPERATIONS:
-Read the PLAN and the factory templates. Write ticket files under
+Read the PLAN and the Muse Factory templates. Write ticket files under
 `runs/<job>/tickets/` only. No code edits anywhere, no commits, no branch
 operations, no dispatch of builders.
 After writing tickets, Pi runs `python scripts/board.py init runs/<job>` to create the initial TODO BOARD rows in `runs/<job>/BOARD.md` and reports any FLAG lines.

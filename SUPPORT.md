@@ -16,6 +16,6 @@ already have) so the issue can be reproduced. Keep it small and specific.
 Never attach secrets or tokens: passwords, API keys, cookies, account
 credentials, or private keys. Do not paste them into issues or logs. If a
 log contains one, remove it before attaching. Check `TRUST.md` for what
-Factory reads and writes.
+Muse Factory reads and writes.
 
 Licence: decision pending (see TRUST.md Licence section).

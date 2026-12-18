@@ -1,13 +1,13 @@
 # Demo script (5 minutes)
 
 Presenter script for a live walkthrough on Windows (PowerShell), from the
-Factory folder. Every command below was run for real on 2026-12-15; the
+Muse Factory folder. Every command below was run for real on 2026-12-15; the
 `EXPECT` blocks show the verified output shape (timestamps and percentages
 vary by machine and time).
 
 ## 1. Usage guard picture (~20 s)
 
-**SAY:** "Before dispatching work, Factory shows what your Claude and Codex
+**SAY:** "Before dispatching work, Muse Factory shows what your Claude and Codex
 quotas have used and when they reset. Percentages only — no account ids, no
 tokens, no session content."
 
@@ -31,7 +31,7 @@ source can be read. `--guard` prints `ALLOW|BLOCK|UNKNOWN` lines instead.
 
 ## 2. Dependency check (~10 s)
 
-**SAY:** "Factory needs only Python and git — no pip packages. This checks
+**SAY:** "Muse Factory needs only Python and git — no pip packages. This checks
 the scripts' imports and the toolchain."
 
 **RUN:**
@@ -189,8 +189,8 @@ States: `RUNNING`, `FINISH`, `FAILED`, `INTERRUPTED`, `STALL`,
 
 ## 7. Redacted evidence card (~20 s)
 
-**SAY:** "To share a result, Factory builds a small evidence card from the
-Return and redacts secrets and Windows user paths. Factory itself uploads
+**SAY:** "To share a result, Muse Factory builds a small evidence card from the
+Return and redacts secrets and Windows user paths. Muse Factory itself uploads
 nothing — you decide if and where to share it."
 
 **RUN:**

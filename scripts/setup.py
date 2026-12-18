@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Factory setup: checks this folder and prepares adapter/config.yaml.
+"""Muse Factory setup: checks this folder and prepares adapter/config.yaml.
 
 Run from anywhere:  python scripts/setup.py
 No package installs, nothing outside this folder is touched, no secrets.
@@ -224,8 +224,8 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    print("=== Factory setup ===")
-    print(f"Φάκελος Factory: {ROOT}")
+    print("=== Muse Factory setup ===")
+    print(f"Φάκελος Muse Factory: {ROOT}")
     problems = []
     check_python(problems)
     prepare_config(problems)

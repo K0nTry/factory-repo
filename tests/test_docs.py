@@ -47,7 +47,7 @@ def test_flow_headings():
 def test_roles_judge_external():
     text = (ROOT / 'core' / 'roles.md').read_text(encoding='utf-8')
     assert 'different model family from the builder' in text
-    assert 'Final product judgment is external (designer web chats), never the factory.' in text
+    assert 'Final product judgment is external (designer web chats), never Muse Factory itself.' in text
 
 
 def test_rules_hard_limits():
@@ -139,8 +139,8 @@ def test_gitignore_runs():
 
 def test_evidence_v1_section():
     text = (ROOT / 'docs' / 'evidence.md').read_text(encoding='utf-8')
-    assert '## Factory v1 (first real job)' in text
-    section = text.split('## Factory v1 (first real job)', 1)[1]
+    assert '## Muse Factory v1 (first real job)' in text
+    section = text.split('## Muse Factory v1 (first real job)', 1)[1]
     assert 'UNPROVEN' in section
     assert ':\\Users\\' not in section
     assert not re.search(r'[\w.+-]+@[\w-]+\.[\w.]+', section)

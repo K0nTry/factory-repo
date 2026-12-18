@@ -11,7 +11,7 @@ Read in this order:
 3. `docs/stations.md` — the thirteen stations and their fences.
 4. `docs/failure-map.md` — one permitted move per lived failure.
 
-Then work from the owner's words and the job folder `runs/<job>/`.
+Then work from the owner's words and the job folder `runs/<job>/`. You (Muse) find or set up the target project folder and everything else; the owner gives the goal in plain words and never brings or points out a project folder.
 
 For EVERY job, at any speed (S/M/L) — small, medium or large — run this
 sequence in order; skipping any station means NOT DONE:
@@ -67,6 +67,8 @@ passing packages that misses the bar is NOT DONE.
 ## Messages to the owner
 
 - Stay silent on `NONE`.
+- Attempts exhausted come to you (Muse) first, never straight to the owner:
+  fix or re-route yourself; bring the owner in only on a very hard gate.
 - Send only result, decision, blocker or usage.
 - At most 3 plain lines, no technical detail.
 

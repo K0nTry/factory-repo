@@ -2,7 +2,7 @@
 
 Purpose: measure whether a Muse (the agent running one setup) wakes the owner
 in the owner's channel within a deadline, and record the result as CSV that
-`scripts/proof_check.py wakeup` can judge. No Factory code runs during a trial.
+`scripts/proof_check.py wakeup` can judge. No Muse Factory code runs during a trial.
 
 ## Safety
 

@@ -1,6 +1,8 @@
 # Roles
 
-- Owner: gives the goal, decides at gates and exceptions only.
+- Owner: gives the goal in plain words, nothing else; Muse finds or sets up the
+  target project folder and everything else. Decides only at gates and very hard
+  exceptions Muse brings after Muse's own fix-or-re-route decision.
 - Supervisor: front end and translator. Silent unless exception, decision, or paid
   call. Sets scope, invariants, success criteria, cost and hard limits. Heartbeat
   checks. Never courier between orchestrator and builders.
@@ -12,7 +14,7 @@
   verifies mechanically, rotates providers, escalates.
 - Builders: free models, small context per package, unlazy, ponytail lite.
   GSD Core execution-only, installed locally in the worktree before dispatch, reported as gsd=core:<name>; no load = lane stop + Failure Card, never GSD-lite.
-- Judge: different model family from the builder; only on a suspicious done or an exception the supervisor flags. Final product judgment is external (designer web chats), never the factory.
+- Judge: different model family from the builder; only on a suspicious done or an exception the supervisor flags. Final product judgment is external (designer web chats), never Muse Factory itself.
 - Closers: strong models for shipping, debugging, and hard work after failures.
 
 Paid brain only where a decision is difficult or a mistake is expensive.

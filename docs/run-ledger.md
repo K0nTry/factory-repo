@@ -1,6 +1,6 @@
 # Run ledger
 
-One JSONL file, one run per line. The ledger is the factory's memory of
+One JSONL file, one run per line. The ledger is the Muse Factory's memory of
 what actually happened per run: claims, proof, bounces and defects. It is
 append-only — a record is never edited or replaced, only appended — and
 it is written by the orchestrator/supervisor side only (see

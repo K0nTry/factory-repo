@@ -1,12 +1,12 @@
-# Factory plugin contract
+# Muse Factory plugin contract
 
-**Prototype.** Factory is a working prototype for supervised local use, not a production product.
+**Prototype.** Muse Factory is a working prototype for supervised local use, not a production product.
 
 The manifest `factory.plugin.json` is the contract: it names the plugin, lists the eight entrypoints and the capabilities they provide, and states the boundaries the plugin never crosses. This file describes what a host (Muse, OpenCode, T3 Code) may call and what each script returns.
 
 ## What a host calls
 
-A host runs a script with Python 3.9+ from this repository folder. Factory makes no model calls and contains no network code; it runs small local checks and reads or writes the job files named on the command line. The host uses the manifest's `entrypoints` map to find the script for each command, invokes the CLI shape below, and shows the printed verdict to the owner in plain words.
+A host runs a script with Python 3.9+ from this repository folder. Muse Factory makes no model calls and contains no network code; it runs small local checks and reads or writes the job files named on the command line. The host uses the manifest's `entrypoints` map to find the script for each command, invokes the CLI shape below, and shows the printed verdict to the owner in plain words.
 
 | Command | Script | CLI | Exits |
 |---|---|---|---|

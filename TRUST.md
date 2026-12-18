@@ -1,11 +1,11 @@
 # Trust: read this before Quick start
 
-Factory is a rulebook plus small local checking scripts, for supervised
+Muse Factory is a rulebook plus small local checking scripts, for supervised
 local use as a prototype, not a production product (`README.md`).
-Factory's scripts run no AI models themselves; your own agent apps do
+Muse Factory's scripts run no AI models themselves; your own agent apps do
 the work, and the scripts check what they hand back (`README.md`).
 
-## What Factory reads
+## What Muse Factory reads
 
 - `scripts/setup.py` checks that the core files listed in it exist in
   this folder, checks the Python version and that `git` is on PATH,
@@ -34,10 +34,10 @@ the work, and the scripts check what they hand back (`README.md`).
   `file:line: TYPE`, never the matched value (`scripts/secret_scan.py`).
 - `scripts/gate.py` runs the Gate command you pass it, in a shell, in
   the folder you choose (`scripts/gate.py`). That command is yours:
-  Factory does not limit what it can do, so only pass commands you
+  Muse Factory does not limit what it can do, so only pass commands you
   trust (`scripts/gate.py`).
 
-## What Factory writes
+## What Muse Factory writes
 
 - `scripts/setup.py` creates the local adapter config from
   `adapter/config.example.yaml` only if it does not already exist; it
@@ -64,7 +64,7 @@ the work, and the scripts check what they hand back (`README.md`).
   `scripts/return_check.py`, `scripts/heartbeat.py`,
   `scripts/secret_scan.py`).
 
-## What Factory never does
+## What Muse Factory never does
 
 - Builders never push, merge, rebase, reset, or touch the default
   branch (`AGENTS.md`, `core/flow.md`).

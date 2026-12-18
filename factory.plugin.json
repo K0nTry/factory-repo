@@ -1,7 +1,7 @@
 {
-  "name": "Factory",
+  "name": "Muse Factory",
   "version": "0.1.0",
-  "description": "Prototype: Factory is a working prototype for supervised local use, not a production product.",
+  "description": "Prototype: Muse Factory is a working prototype for supervised local use, not a production product.",
   "entrypoints": {
     "board": "scripts/board.py",
     "gate": "scripts/gate.py",

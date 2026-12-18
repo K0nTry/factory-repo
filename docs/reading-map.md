@@ -31,7 +31,7 @@ ticket is not LINTED, and partial PLAN coverage blocks job close
 (`board.py reconcile <jobdir> --close-check`), not dispatch of linted ready
 tickets — see `core/flow.md` (Streaming split).
 
-## Project documents and the factory record
+## Project documents and the Muse Factory record
 
 A new project starts from templates/project/ via scripts/init_project.py:
 five documents — GOAL, ROADMAP, DESIGN, DECISIONS, STATE — created with
@@ -39,10 +39,10 @@ init-project <target>, then a job with init-job <target> <job>;
 check-project validates the result. Mapping, one line each: GOAL states
 the goal; ROADMAP holds milestones and order; DESIGN holds architecture and
 interfaces; DECISIONS is the append-only decision log; STATE is the
-project-level successor to the old factory STATE concept (job STATE stays
+project-level successor to the old Muse Factory STATE concept (job STATE stays
 per job under runs/<job>/).
 
-The factory-v1 ROADMAP/DESIGN/STATE are this factory repo's own internal
+The factory-v1 ROADMAP/DESIGN/STATE are this Muse Factory repository's own internal
 docs, not a template for new projects: new projects use the
 templates/project/ equivalents in target docs/. factory-v1 SPECS.md stays
 internal/optional; new projects put large specs beside DESIGN under

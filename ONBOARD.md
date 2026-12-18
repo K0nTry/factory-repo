@@ -1,6 +1,6 @@
-# Onboard to Factory
+# Onboard to Muse Factory
 
-Factory is a prototype for supervised local use, not a production product.
+Muse Factory is a prototype for supervised local use, not a production product.
 It is Windows-first. You need Windows, Git, Python, T3 Code, and an agent app.
 
 ## Start in 5 steps
@@ -12,7 +12,7 @@ It is Windows-first. You need Windows, Git, Python, T3 Code, and an agent app.
    ```
 
    Setup refuses a ZIP copy.
-2. **Check the folder.** In the Factory folder, run `python scripts/setup.py`.
+2. **Check the folder.** In the Muse Factory folder, run `python scripts/setup.py`.
    Add `--core` to skip the optional skill checks:
 
    ```text
@@ -21,8 +21,10 @@ It is Windows-first. You need Windows, Git, Python, T3 Code, and an agent app.
 
 3. **Read in order.** Read this page, then `core/roles.md`, then only your
    section in `core/flow.md`. Stop there; each role reads only its section.
-4. **Prepare the job and confirm the goal.** From the Factory folder, create
-   the target's starter docs and job, then check the target:
+4. **Prepare the job and confirm the goal (Muse does this).** The owner gives
+   the goal in plain words only; Muse finds or sets up the target folder and
+   everything else. From the Muse Factory folder, Muse creates the target's
+   starter docs and job, then checks the target:
 
    ```text
    python scripts/init_project.py init-project <target>
@@ -31,15 +33,15 @@ It is Windows-first. You need Windows, Git, Python, T3 Code, and an agent app.
    ```
 
    `check-project` lists placeholders until you fill them and prints `OK` when
-   clean. You write `GOAL-REQUEST.md` in `<target>/runs/<job>/` and fill
-   `Goal:`, `Done means:` and `Not-count example:` in its `PLAN.md` in your own
-   words. Muse confirms the goal from those words and runs:
+   clean. Muse writes `GOAL-REQUEST.md` in `<target>/runs/<job>/` from the
+   owner's own words and fills `Goal:`, `Done means:` and `Not-count example:`
+   in its `PLAN.md` from those words, then confirms the goal and runs:
 
    ```text
    python scripts/board.py confirm-goal <target>/runs/<job>
    ```
 
-   Until Muse confirms it, Factory refuses to start work.
+   Until Muse confirms it, Muse Factory refuses to start work.
 5. **First ticket.** Work starts from a ticket. The ticket is the truth: touch
    only its may-touch files, prove the Gate red then green, and hand back a
    Return with the real output. No proof, not done.
