@@ -11,6 +11,27 @@ Read in this order:
 
 Then work from the owner's words and the job folder `runs/<job>/`.
 
+For EVERY job, at any speed (S/M/L) — small, medium or large — run this
+sequence in order; skipping any station means NOT DONE:
+
+1. Muse creates the job folder `runs/<job>/` first, with STATE, BOARD.md,
+   tickets/, returns/, evidence/ and rejected/.
+2. Record the owner's words verbatim in GOAL-REQUEST.md and in INTENT.md's
+   seven sections, and keep the PLAN goal lines verbatim; never paraphrase.
+3. Run `python scripts/board.py confirm-goal runs/<job>` yourself; only Muse
+   may confirm, agents below Muse must not self-confirm.
+4. Run board init --plan (`python scripts/board.py init ... --plan`), then
+   require ticket lint PASS before any dispatch.
+5. predispatch ALLOW before every dispatch: each of the seven INTENT sections
+   must have content; verify the actual harness by readback MATCH.
+6. Dispatch to a separate builder lane: Muse never builds itself; small speed = one builder lane, not self-build.
+7. Each builder lane loads GSD Core execution-only and reports named proof
+   gsd=core:<name>, or the lane stops with a Failure Card.
+8. Verify readback MATCH before accepting any builder's Return.
+9. Run the close-check and require exit 0 BEFORE reporting done.
+
+Skipping any station = NOT DONE.
+
 ## Intent card
 
 Copy the owner's words verbatim; never paraphrase them. Write
