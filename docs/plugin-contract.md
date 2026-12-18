@@ -21,7 +21,7 @@ A host runs a script with Python 3.9+ from this repository folder. Factory makes
 
 Notes that match the scripts:
 
-- `board.py`: `init --plan`, `plan` and `transition ... RUNNING` refuse an unconfirmed or drifted goal with `GOAL GATE:` on stderr and exit 2. `confirm-goal` is owner-run only; agents never self-confirm. `reconcile` prints FLAG lines but exits 0 unless `--close-check` fails (exit 1) or supervision is lost (exit 3). `gate.py` has no `--help` parser: any argument it does not treat as `--red-green` is run as a shell command.
+- `board.py`: `init --plan`, `plan` and `transition ... RUNNING` refuse an unconfirmed or drifted goal with `GOAL GATE:` on stderr and exit 2. `confirm-goal` is run by Muse from the owner's own words; no other agent self-confirms. `reconcile` prints FLAG lines but exits 0 unless `--close-check` fails (exit 1) or supervision is lost (exit 3). `gate.py` has no `--help` parser: any argument it does not treat as `--red-green` is run as a shell command.
 - `failure_card.py`: `--help` is a required field holding the help request text, not argparse's help flag. All four fields must be non-empty. The card is always printed to stdout; `--out FILE` additionally writes the same card to `FILE`. `-h` and bare `--help` are usage errors (exit 2).
 - `return_check.py`: a missing file or unreadable input raises; an `HONEST_FAIL` still requires a well-formed Return.
 - Exit-code convention across the plugin: 0 means the check passed or the command succeeded; 1 means the check ran and found a problem (or a wrapped command failed); 2 means usage, missing input, refusal, or a distinct negative state (`heartbeat` MISSING, `return_check` HONEST_FAIL); 3 is only `board` supervision lost. `gate.py` non-`--red-green` mode propagates the wrapped command's own exit code and reports timeout as 124.
@@ -29,7 +29,7 @@ Notes that match the scripts:
 ## What the plugin never does
 
 - Never pushes, merges, rebases, resets, or touches the default branch; those are outside the plugin (see `AGENTS.md`).
-- Never confirms a goal on an agent's behalf: `confirm-goal` is run by the owner.
+- Never confirms a goal on another agent's behalf: `confirm-goal` is run by Muse from the owner's own words.
 - Never writes secrets or personal paths into tracked files; `scripts/secret_scan.py` checks common patterns but is not proof that none exist.
 - Never adds network calls or model calls inside scripts.
 - Never makes a claim count as evidence: a Gate must fail on the base and pass on the head, and `return_check.py` must accept the Return.

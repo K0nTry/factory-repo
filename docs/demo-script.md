@@ -87,7 +87,7 @@ placeholder: docs/DESIGN.md: <MODULE_OR_COMPONENT>
 
 ## 4. Goal gate refusal + Failure Card (~20 s)
 
-**SAY:** "Before the owner confirms the goal, the board refuses to start.
+**SAY:** "Before Muse confirms the goal from the owner's own words, the board refuses to start.
 When a Gate fails, a Failure Card says what failed, what to do now, and what
 to copy for help."
 

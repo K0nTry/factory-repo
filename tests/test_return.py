@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from return_check import check, main
+from ticket_lint import canonical_rules
 
 TEMPLATE = (ROOT / "templates" / "return.md").read_text(encoding="utf-8")
 TICKET = """# WP-00: example
@@ -43,11 +44,33 @@ def make_return(base="1" * 40, head="2" * 40, files=("scripts/return_check.py",)
 
 
 GOOD = make_return()
+CANONICAL_TICKET = TICKET + canonical_rules() + "\n"
 
 
 def test_accept():
     assert check(TICKET, GOOD) == ("ACCEPT", [])
     assert check(TICKET, GOOD, ["scripts/return_check.py"]) == ("ACCEPT", [])
+
+
+def test_canonical_accepts_named_gsd_core():
+    named = GOOD.replace("gsd=core", "gsd=core:gsd-execute-phase")
+    assert check(CANONICAL_TICKET, named) == ("ACCEPT", [])
+
+
+def test_canonical_rejects_gsd_lite():
+    verdict, reasons = check(CANONICAL_TICKET, GOOD.replace("gsd=core", "gsd=lite"))
+    assert verdict == "REJECT"
+    assert reasons == ["GSD-lite forbidden: lane stop"]
+
+
+def test_canonical_rejects_unnamed_gsd_core():
+    verdict, reasons = check(CANONICAL_TICKET, GOOD)
+    assert verdict == "REJECT"
+    assert reasons == ["GSD load proof missing: lane stop"]
+
+
+def test_non_canonical_keeps_skills_behavior():
+    assert check(TICKET, GOOD.replace("gsd=core", "gsd=lite")) == ("ACCEPT", [])
 
 
 def test_missing_field():

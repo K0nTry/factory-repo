@@ -2,7 +2,7 @@
 STATUS: PASS|FAIL
 Attempt: <n> of 2
 Identity: branch=<branch> base=<sha> head=<sha>
-Skills: unlazy=<loaded|missing> ponytail=<lite|missing> gsd=<core|lite>
+Skills: unlazy=<loaded|missing> ponytail=<lite|missing> gsd=<core:<GSD skill name>|missing>
 Commits:
 - <sha> <message>
 Gate: <command>

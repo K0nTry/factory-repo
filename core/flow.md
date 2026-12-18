@@ -9,24 +9,16 @@ Gives the goal and the target project folder. Decides only at gates and
 exceptions: scope changes, cost outside the plan, a stop that changes direction.
 Never in technical gates, never asked to relay, never given a raw diff.
 Done when the goal is stated in one plain paragraph and the folder is named.
-- Goal confirmation is the owner's alone (never an agent's): owner writes `runs/<job>/GOAL-REQUEST.md` (verbatim request) and fills job-level PLAN lines `Goal:`, `Done means:`, `Not-count example:`, reviews the completed job `INTENT.md`, then runs `python scripts/board.py confirm-goal runs/<job>`; it records `Goal confirmed hash:` + `Goal confirmed at:` in STATE.md.
+- Muse records owner words verbatim in GOAL-REQUEST.md + INTENT.md + PLAN goal lines and runs `python scripts/board.py confirm-goal runs/<job>`; nobody below Muse runs it; owner never runs machinery.
 
 ## Supervisor
 
-Front end and translator for the owner. Sets scope, invariants, success
-criteria, cost and hard limits before work starts, and writes them into STATE.
-Silent unless exception, decision, or paid call.
-- Confirms the one-line job decision and reads the cost list once.
-- Every 15 minutes: `python scripts/heartbeat.py` on the job STATE. STALE once:
-  one ping to the orchestrator thread. STALE twice or MISSING: start a fresh
-  orchestrator thread with "the job STATE, continue from Next" and interrupt
-  the old one.
-- Acts on: a STOP, a Change Request, any paid call outside the plan, the final
-  result. Approves one closer call after a stop when the limit is the model,
-  not the plan.
-- Talks to the owner in at most 3 plain lines, no technical detail: a missing
-  login, a stop that changes direction or cost, the final result.
-- Never relays between orchestrator and builders; they use STATE and tickets.
+Front end and translator for the owner. Sets scope, invariants, success criteria, cost and hard limits before work starts, writes them into STATE. Silent unless exception, decision, or paid call. Confirms the one-line job decision and reads the cost list once.
+- Every 15 minutes: `python scripts/heartbeat.py` on the job STATE. STALE once: one ping to the orchestrator thread; STALE twice or MISSING: start a fresh orchestrator thread with "the job STATE, continue from Next" and interrupt the old one.
+- Acts on: a STOP, a Change Request, any paid call outside the plan, the final result. Approves one closer call after a stop when the limit is the model, not the plan. Talks to the owner in at most 3 plain lines, no technical detail (a missing login, a stop that changes direction or cost, the final result); never relays between orchestrator and builders — they use STATE and tickets.
+- EVERY JOB, at any speed (S/M/L), passes every station in order; skipping any station = NOT DONE. Muse creates the `runs/<job>/` folder first (STATE, BOARD.md, tickets/, returns/, evidence/, rejected/) and writes owner words verbatim in GOAL-REQUEST.md, INTENT.md's seven sections and the PLAN goal lines.
+- Muse runs `python scripts/board.py confirm-goal runs/<job>` (agents below Muse must not self-confirm), board init --plan, then requires ticket lint PASS; predispatch ALLOW before every dispatch (all seven INTENT sections have content, verified by readback MATCH).
+- Dispatch to a separate builder lane: Muse never builds itself; small speed = one builder lane, not self-build. Each lane loads GSD Core execution-only and reports gsd=core:<name> or stops with a Failure Card; close-check exit 0 BEFORE reporting done.
 Done when STATE says who supervises, which calls are paid, and the limits.
 
 ## New project
@@ -53,21 +45,22 @@ Done when the plan names every package, the invariants, and what is out of scope
 One thread. Owns tickets and STATE; assigns work directly; verifies
 mechanically; rotates providers; escalates to the supervisor. Never designs and
 never fixes code.
+- Every job, at any speed (S/M/L), runs all stations (see Supervisor): folder, verbatim intent, confirm-goal, board init --plan, ticket lint, predispatch ALLOW, separate builder lane (Muse never builds itself), gsd=core:<name> proof, readback MATCH, close-check exit 0 before reporting done.
 1. Preflight: clean `git status --porcelain`, recorded HEAD, Python and pytest present.
 2. Job setup in the target: one disposable work branch (default branch
    untouched); job paths in `.git/info/exclude`, never the owner's .gitignore;
    `runs/<job>/` with the plan, STATE, BOARD.md, tickets/, returns/, evidence/, rejected/;
-   GSD Core installed locally, home redirected inside the repo, never global:
+   GSD Core execution-only, installed locally in the worktree before dispatch, home redirected inside the repo, never global:
    `npx -y @opengsd/gsd-core@latest --opencode --local --no-legacy-cleanup`
    with `GSD_HOME` set to the repo's local folder and no `--global`.
 3. Before and after that install: `%USERPROFILE%\.gsd` absent, a SHA-256
    listing of the personal OpenCode config unchanged, `git status --porcelain`
-   empty. Any failure: delete the local GSD folders, run the job as GSD-lite,
-   record it in STATE, tell the supervisor, continue.
+   empty. Any failure: delete the local GSD folders and stop the lane
+   (never GSD-lite); record it in STATE, tell the supervisor, no retry.
 4. Dispatch one package per attempt, record base, attempt number and model in
    STATE. Order: reconcile -> plan -> transition to RUNNING before dispatch -> verify transitions (accept VERIFY->DONE, reject VERIFY->TODO/BLOCKED with Attempt+1 releasing locks). Do not poll; act on the completion notification.
 5. Verify each Return as its own stage (see Verify); accept, reject, or stop.
-6. Goal gate: `board.py init --plan`, `board.py plan` and transition to RUNNING refuse unconfirmed or drifted (hash mismatch) goals — agents must not self-confirm. Supervision: `board.py reconcile` and `board.py status` print `SUPERVISION LOST` and exit nonzero when RUNNING rows exist and the STATE heartbeat is older than 30 minutes; `reconcile` also frees those rows (no Return) back to TODO with Attempt+1.
+6. Goal gate: `board.py init --plan`, `board.py plan` and transition to RUNNING refuse unconfirmed or drifted (hash mismatch) goals — Muse confirms the goal from the owner's verbatim words; agents below Muse must not self-confirm. Supervision: `board.py reconcile` and `board.py status` print `SUPERVISION LOST` and exit nonzero when RUNNING rows exist and the STATE heartbeat is older than 30 minutes; `reconcile` also frees those rows (no Return) back to TODO with Attempt+1.
 - Recover from usage or provider failure by rotating models under the cost policy, notify the owner of usage hits, and resume interruptions from STATE's Next.
 Done when every package in the plan is accepted or stopped with a reason.
 
@@ -75,8 +68,8 @@ Done when every package in the plan is accepted or stopped with a reason.
 
 Free model, its own thread. Input: PLAN and `templates/ticket.md`. Output: one
 ticket per package, copying the plan verbatim: title, milestone, difficulty,
-depends on, may touch, context, tasks, checks, gate, return, and the builder
-rules block word for word. Invent nothing.
+depends on, may touch, context, tasks, checks, gate, return, builder rules block.
+Invent nothing. Lane text/ticket/delivery-test: non-builder block from `templates/ticket-text.md`; Pi only non-builder; orchestrator rejects a non-builder lane whose HEAD or git status changed.
 Orchestrator checks with `python scripts/ticket_lint.py` over the job PLAN and
 tickets and compares may-touch and gates to the plan. A failed split is resent
 with the lint errors (one retry, with a rotated model); two failures go to the supervisor. The splitter creates the initial TODO rows deterministically with `python scripts/board.py init runs/<job> --plan runs/<job>/PLAN.md` (computed Wave/Conflicts; flags cycles, missing May touch, missing Gate); afterwards the orchestrator alone transitions rows. Streaming init/dispatch:
@@ -121,8 +114,8 @@ Done when no in-flight ticket diverges from the locked PLAN rev.
 
 Free models, small context, one package per attempt, its own thread. Load the
 skills, then do the ticket as written. Builders receive their ticket incl. its rules block and work mechanically from it; instruction-following is checked by lint, Return checker and Gate, not assumed.
-- GSD Core execution-only if installed in the folder, else GSD-lite: do the
-  tasks in order, run the Gate after each, one commit per task, write the Return.
+- GSD Core execution-only, installed locally in the worktree before dispatch; builder reports gsd=core:<name>.
+  No load = lane stop + Failure Card (never GSD-lite): do the tasks in order, Gate after each, one commit per task, Return.
 - Read only the ticket's Read: sections plus its May-touch files. A conflict
   between the ticket and a listed section is NEEDS-DECISION: stop.
 - Edit and commit only may-touch files. No `git add -f`; never commit job files,

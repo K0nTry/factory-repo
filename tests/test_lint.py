@@ -1,14 +1,14 @@
 ﻿import subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
-from ticket_lint import lint
+from ticket_lint import NON_BUILDER_LANES, canonical_rules, lint
 
 ROOT = Path(__file__).resolve().parent.parent
 LINT = ROOT / 'scripts' / 'ticket_lint.py'
 PLAN_TEXT = 'C-01: exact check text from PLAN\n'
 RULES = """Rules:
 Load skills: unlazy (whole) and ponytail at level lite before work.
-Use GSD Core execution-only if installed in this folder, else GSD-lite: do Tasks in order, run the Gate after each, one commit per task.
+Builder lanes: load GSD Core execution-only and report it as gsd=core:<loaded GSD skill name>; if it does not load, stop with STATUS: FAIL, gsd=missing and a Failure Card (never GSD-lite). Do Tasks in order, run the Gate after each, one commit per task.
 Edit and commit only May touch files. Never use git add -f. Never commit returns/, GATES.md, .unlazy/.
 Never push, merge, rebase, reset, switch branch, or touch main.
 Run every Check yourself and paste the real command, exit code and output. Anything not run goes under UNCHECKED.
@@ -84,6 +84,22 @@ def test_rules_block():
     assert RULES in text
     assert 'Return: write returns/WP-000.md (do not commit it) and stop. No merge, no next package.' in text
     assert not [line for line in RULES.splitlines()[1:] if line.startswith('- ')]
+
+
+def test_canonical_rules_lane_blocks():
+    builder = canonical_rules()
+    assert builder == RULES
+    assert canonical_rules('builder') == builder
+    non_builder = ('Rules:\n'
+                   'Non-builder lane: text in, text out. Never edit, add, stage or commit repository files.\n'
+                   'Write only the output this ticket names, under runs/<job>/, then stop.\n'
+                   'Copy PLAN text verbatim (Goal, May touch, Checks, Gate, Rules); invent nothing.\n'
+                   'Never push, merge, rebase, reset, switch branch, or touch main.\n'
+                   'Anything you could not do goes in your reply under UNCHECKED.')
+    assert canonical_rules('text') == non_builder
+    for lane in NON_BUILDER_LANES:
+        assert canonical_rules(lane) == non_builder
+        assert canonical_rules(lane) != builder
 
 
 def test_utf8(tmp_path):
